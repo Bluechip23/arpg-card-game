@@ -598,6 +598,18 @@ SINGLES = {
     # The mage and his five orbs, the three soldiers they reach, to the
     # Utility window's shape.
     "shock_absorber": ("card_art_shock_absorber.webp", (0, 30, 1447, 1015)),
+    # 2026-12-01, the Burn cards, all to the Utility window's shape.
+    # The goblin on fire and the one scratching his head over the detonator.
+    "detonate_flames": ("card_art_detonate_flames.webp", (0, 0, 1536, 1024)),
+    # Her grin, the "need a light?" and the flame from the barrel.
+    "flame_thrower": ("card_art_flame_thrower.webp", (0, 0, 1536, 1024)),
+    # The bucket tipped from the ledge over the burning troll.
+    "extinguish": ("card_art_extinguish.webp", (0, 0, 1448, 985)),
+    # The knight's grimace, the OUCH brand and the orc's howl.
+    "cauterize_wound": ("card_art_cauterize_wound.webp", (0, 0, 1536, 1024)),
+    # A wide painting: the gambler and his arc of burning cards, the ruin
+    # and the market either side of him.
+    "ash_to_riches": ("card_art_ash_to_riches.webp", (145, 0, 1528, 941)),
 }
 
 # card_id -> (source, box): a single object to be seen whole (a gem, a

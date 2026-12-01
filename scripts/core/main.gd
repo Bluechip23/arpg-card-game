@@ -6464,6 +6464,8 @@ func _on_all_enemies_defeated() -> void:
 	_clear_penguin()
 	_clear_wolves()
 	_clear_specters()
+	for sz in _smoke_zones:
+		_free_smoke_nodes(sz)
 	_smoke_zones.clear()
 	NewCardsE.on_battle_end(self)  # The Ledger closes, the fog lifts
 	# Bone-arrow skeletons and Draupnir duplicates deliberately survive the
@@ -12142,7 +12144,15 @@ func _update_smoke_zones(amount: int) -> void:
 					bm.apply_buff(Buff.create_invisible(2, "Smoke Bomb"))
 		if zone["tempo"] > 0:
 			survivors.append(zone)
+		else:
+			_free_smoke_nodes(zone)
 	_smoke_zones = survivors
+
+## A cloud that has a picture on the ground (Extinguish) takes it with it.
+func _free_smoke_nodes(zone: Dictionary) -> void:
+	for n in zone.get("nodes", []):
+		if is_instance_valid(n):
+			n.queue_free()
 
 ## Return Cut: armor just ate an entire enemy hit.
 func _on_attack_fully_blocked() -> void:
@@ -12989,6 +12999,9 @@ func _apply_card_world_effects_inner(card: Card, target) -> void:
 		return
 	# The Shock cards (scripts/cards/new_cards_f.gd): Shocked Attraction's blink.
 	if NewCardsF.world_effects(self, card, target, mouse_pos):
+		return
+	# The Burn cards (scripts/cards/new_cards_g.gd).
+	if NewCardsG.world_effects(self, card, target):
 		return
 
 	# Slotted-item riders that need the world (ranged pass 1).
@@ -14522,7 +14535,12 @@ func _input(event: InputEvent) -> void:
 			if pick_enemy and pick_enemy in _pending_enemy_pick.get("allowed", []):
 				var pick := _pending_enemy_pick
 				_pending_enemy_pick = {}
-				_life_swap_strike(pick_enemy, int(pick["damage"]))
+				if pick.has("on_pick"):
+					pick["on_pick"].call(pick_enemy)  # a card with its own use for the choice (Flame Thrower)
+				else:
+					_life_swap_strike(pick_enemy, int(pick["damage"]))
+			elif _pending_enemy_pick.has("hint"):
+				add_battle_log(str(_pending_enemy_pick["hint"]), Color(1.0, 0.6, 0.3))
 			else:
 				add_battle_log("%s: pick one of the enemies in melee range." % str(_pending_enemy_pick.get("what", "")), Color(1.0, 0.6, 0.3))
 			return
@@ -14609,6 +14627,8 @@ func _input(event: InputEvent) -> void:
 						# Resolves on a hero's stats; a summon pick used to land on
 						# the caster instead. Refuse it, nothing spent.
 						add_battle_log("%s must target a hero, not a summon." % card.card_name, Color(1.0, 0.6, 0.4))
+					elif card.card_id == "cauterize_wound" and tgt != player and not _is_target_in_card_range(card, tgt):
+						add_battle_log("Out of melee range! %s is too far for Cauterize Wound." % tgt.name, Color(1.0, 0.4, 0.4))
 					elif tgt != player and card.is_ranged and not _is_target_in_card_range(card, tgt):
 						add_battle_log("Out of range! %s is too far (max range: %d)" % [tgt.name, card.get_effective_range()], Color(1.0, 0.4, 0.4))
 					elif card.card_id == "friendship":

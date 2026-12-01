@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Card" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+card_id = "detonate_flames"
+card_name = "Detonate Flames"
+description = "Remove all Burn from an enemy. It takes all the damage that Burn would have dealt, at once."
+card_type = 2
+card_type_name = "Utility"
+mana_cost = 80
+tempo_cost = 8
+is_ranged = true
+keywords = ["utility", "ranged", "enemy"]
+element = "red"

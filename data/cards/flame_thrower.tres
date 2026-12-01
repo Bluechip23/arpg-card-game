@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Card" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+card_id = "flame_thrower"
+card_name = "Flame Thrower"
+description = "Choose 3 enemies within 5 tiles. Each gains a third of your Burn. Remove your Burn."
+card_type = 2
+card_type_name = "Utility"
+mana_cost = 150
+tempo_cost = 5
+target_types = ["self"]
+keywords = ["utility", "self"]
+element = "red"

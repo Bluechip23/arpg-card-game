@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="Card" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+card_id = "extinguish"
+card_name = "Extinguish"
+description = "Remove all Burn from an enemy. A cloud of smoke rises around it for 1 tempo per 15 Burn removed."
+card_type = 2
+card_type_name = "Utility"
+mana_cost = 60
+tempo_cost = 1
+is_ranged = true
+range_modifier = -2
+keywords = ["utility", "ranged", "enemy"]
+element = "red"

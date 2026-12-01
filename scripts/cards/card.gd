@@ -289,7 +289,9 @@ const CARD_SLOT_LABELS := {
 	"inspiring_whistle": [CardKeyword.WAND, CardKeyword.SWORD, CardKeyword.AXE],
 	# (The Shock cards of 2026-12-01 — Generator, Energizer, Blue Lightning,
 	# Wet Metal, Shocked Attraction, Polarization, Shared Current, Paralysis,
-	# Overload, Shock Absorber — came with no slots: deck only.)
+	# Overload, Shock Absorber — came with no slots: deck only. So did the
+	# Burn cards: Detonate Flames, Flame Thrower, Extinguish, Cauterize
+	# Wound, Ash to Riches.)
 }
 
 ## Engrave cards from the sheet: they exist only inside an item slot.
@@ -418,6 +420,9 @@ const CARD_RARITIES := {
 	"wet_metal": Rarity.RARE, "shocked_attraction": Rarity.RARE,
 	"polarization": Rarity.RARE, "shared_current": Rarity.RARE, "shock_paralysis": Rarity.RARE,
 	"overload": Rarity.RARE, "shock_absorber": Rarity.RARE,
+	# The Burn cards (2026-12-01), likewise.
+	"detonate_flames": Rarity.RARE, "flame_thrower": Rarity.RARE, "extinguish": Rarity.RARE,
+	"cauterize_wound": Rarity.RARE, "ash_to_riches": Rarity.RARE,
 	"cover": Rarity.LEGENDARY, "enchanted_quiver": Rarity.LEGENDARY, "fireball": Rarity.LEGENDARY,
 	"fountain_of_life": Rarity.LEGENDARY, "gift_from_the_phoenix": Rarity.LEGENDARY,
 	"halo": Rarity.LEGENDARY, "harness_lightning": Rarity.LEGENDARY,
@@ -1116,7 +1121,8 @@ func get_effective_range() -> int:
 ## (designer, 2026-11-22: Splinter, Territorial Mark).
 const RANGE_SHOWN_ABSOLUTE := {"splinter": true, "territorial_mark": true,
 	"generator": true, "shocked_attraction": true,  # designer, 2026-12-01: "Ranged 3", "Range 3"
-	"polarization": true, "shared_current": true, "overload": true}  # "range 4", "range 7", "range 6"
+	"polarization": true, "shared_current": true, "overload": true,
+	"extinguish": true}  # "range 3"  # "range 4", "range 7", "range 6"
 
 func get_range_display() -> String:
 	# Returns display string for card range keyword
@@ -2704,6 +2710,8 @@ func _execute_card(target, player_stats: PlayerStats = null, deck_manager = null
 		"generator", "energizer", "blue_lightning", "wet_metal", "shocked_attraction", \
 		"polarization", "shared_current", "shock_paralysis", "overload", "shock_absorber":
 			NewCardsF.execute(self, target, player_stats, buff_mgr, damage_reduction_pct, self_damage_percent)  # the Shock cards
+		"detonate_flames", "flame_thrower", "extinguish", "cauterize_wound", "ash_to_riches":
+			pass  # the Burn cards: resolved by main through NewCardsG
 		"soul_consumption", "not_so_fast", "spiteful_sting", "pocket_shiv", \
 		"slow_and_steady_wins", "self_admission", "reverse_reverse", "foresight":
 			pass  # sheet batch B: resolved by main through NewCardsB
@@ -4977,6 +4985,11 @@ const CARD_IDS: Array[String] = [
 	"shock_paralysis",
 	"overload",
 	"shock_absorber",
+	"detonate_flames",
+	"flame_thrower",
+	"extinguish",
+	"cauterize_wound",
+	"ash_to_riches",
 	"protection_from_alnitak",
 	"balance_of_alnilam",
 	"crack_of_mintaka",

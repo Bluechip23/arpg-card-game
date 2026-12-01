@@ -400,6 +400,12 @@ const CARD_PAINTINGS := {
 	"shock_paralysis": "shock_paralysis",
 	"overload": "overload",
 	"shock_absorber": "shock_absorber",
+	# 2026-12-01: the Burn cards.
+	"detonate_flames": "detonate_flames",
+	"flame_thrower": "flame_thrower",
+	"extinguish": "extinguish",
+	"cauterize_wound": "cauterize_wound",
+	"ash_to_riches": "ash_to_riches",
 }
 
 # ---------------------------------------------------------------------------
