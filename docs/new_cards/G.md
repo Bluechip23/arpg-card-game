@@ -48,7 +48,7 @@ armor, then 5 Burn is used up.
 - **Ash to Riches** (`ash_to_riches`) — Rare · 90 mana, 1 tempo · targets self · slots: none · Utility
   - Text: Jail any number of cards from your hand for 30 tempo, then draw that many.
   - Code: when it resolves, the hand picker opens (toggle any cards, Done). Each chosen card goes to the jail pile for 30 tempo (designer, 2026-12-01) through `NewCardsB.jail_card`, then the deck draws one card per card jailed (ordinary draws). Choosing none jails and draws nothing.
-  - Mismatch / open question: X is the player's choice, made as the card resolves. · Jail clocks fall 5 per cycle, so "30 tempo" is 6 cycle ticks, as every jail. · Released cards go to the discard pile (the engine's jail rule).
+  - Mismatch / open question: X is the player's choice, made as the card resolves. · Released cards go to the discard pile (the engine's jail rule).
 
 - **Wielded Flame of Anor** (`wielded_flame_of_anor`) — Rare · 10 mana, 1 tempo · targets self · slots: none · Utility
   - Text: The mana cost of your next 5 cards is paid in Burn on yourself instead: 1 Burn per 5 mana. Does not work with Maintain cards.
@@ -68,5 +68,5 @@ armor, then 5 Burn is used up.
 - **Ember** (`ember`) — Basic token · 25 mana, 1 tempo · Ranged 5 · targets enemy · Erase 5 · Offensive
   - Text: Deal 5 damage. Erase 5.
   - Code (designer, 2026-12-01: an Offensive card that scales with INT): a plain Offensive card — neither attack nor spell, the Offensive frame. Its 5 fire damage goes through the shared hit roll on the INT side (`Card._roll_hit_damage(..., spell = true)`): +INT, its own crit, Circle of Life's offensive Strengthen, the Cursed cut, on-hit debuff riders. Not being a spell, Silence and Attune pass it by; not being an attack, so do Disarm, Strengthen and the DEX counter. Never in drops or the Card Dealer's shop.
-  - Erase 5 is 5 tempo, to the tempo (designer, 2026-12-01). **This changed Erase for every card**: fuses used to fall 5 at each cycle (so "Erase 5" went 1 to 5 tempo after arriving); `DeckManager._process_erase_timers` now runs on every tempo (`tick_temp_mods`) and takes off exactly the tempo that passed. Jail clocks still fall 5 per cycle.
+  - Erase 5 is 5 tempo, to the tempo (designer, 2026-12-01). **This changed Erase for every card**: fuses used to fall 5 at each cycle (so "Erase 5" went 1 to 5 tempo after arriving); `DeckManager._process_erase_timers` now runs on every tempo (`tick_temp_mods`) and takes off exactly the tempo that passed. Jail clocks count per tempo the same way since the same day (`DeckManager._process_jail_timers`): Jail 30 is 30 tempo.
   - Mismatch / open question: **no range was given** — range 5. · **Art**: no painting came for it; it wears the pack fire icon Fireball's small icon uses.

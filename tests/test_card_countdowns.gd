@@ -135,7 +135,7 @@ func _test_hex_freezes_in_jail() -> void:
 	dm.advance_time(10)
 	_check(hex.duration == 15, "frozen again (15)")
 	card.jail_time_remaining = 5
-	deck.process_turn()
+	deck._process_jail_timers(5)
 	_check(deck.discard_pile.has(card) and dm.card_is_hexed(card), "jail time served: into the discard pile, still hexed")
 	dm.advance_time(5)
 	_check(hex.duration == 10, "ticking again in the discard pile (10 left, got %d)" % hex.duration)

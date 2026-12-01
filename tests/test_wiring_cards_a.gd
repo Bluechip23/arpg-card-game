@@ -296,8 +296,9 @@ func _test_adimantium_wall() -> void:
 	var res := _play(aw, main.player)
 	_costs("adimantium_wall", res, 35, 4)
 	_check(stats.current_armor == 40, "adimantium_wall: gain 40 block (%d)" % stats.current_armor)
-	_check(dm.jail_pile.has(aw) and aw.jail_time_remaining == 40 and not dm.discard_pile.has(aw),
-		"adimantium_wall: jailed for 40 tempo after play")
+	# (Jail counts per tempo since 2026-12-01: the tempo run since the play comes off it.)
+	_check(dm.jail_pile.has(aw) and aw.jail_time_remaining > 35 and aw.jail_time_remaining <= 40 and not dm.discard_pile.has(aw),
+		"adimantium_wall: jailed for 40 tempo after play (%d left, less the tempo run since)" % aw.jail_time_remaining)
 	dm.jail_pile.erase(aw)
 
 func _test_adrenaline_shot() -> void:

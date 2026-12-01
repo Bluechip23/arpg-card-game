@@ -209,11 +209,11 @@ func _test_keep_them_guessing() -> void:
 	dm.hand.append(inst)
 	_check(dm.fire_reaction(inst) and dm.discard_pile.has(inst), "Keep Them Guessing: an instant fired into the discard pile")
 	_check(stats.st_ktg_discard_count == 0, "Keep Them Guessing: firing an instant is not a discard (count %d)" % stats.st_ktg_discard_count)
-	# A card is released from jail at the cycle.
+	# A card is released from jail when its tempo is up.
 	var jailed := Card.create_by_id("block")
 	jailed.jail_time_remaining = 1
 	dm.jail_pile.append(jailed)
-	dm.process_turn()
+	dm._process_jail_timers(1)
 	_check(dm.discard_pile.has(jailed), "Keep Them Guessing: a jailed card was released into the discard pile")
 	_check(stats.st_ktg_discard_count == 0, "Keep Them Guessing: a jail release is not a discard (count %d)" % stats.st_ktg_discard_count)
 	# Ladder Work ("by means other than playing it") still hears both.

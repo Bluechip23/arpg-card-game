@@ -1233,18 +1233,8 @@ func process_turn() -> void:
 	discards_this_cycle = 0
 	true_discards_this_cycle = 0
 	fire_spells_this_turn = 0
-	for i in range(jail_pile.size() - 1, -1, -1):
-		var card = jail_pile[i]
-		card.jail_time_remaining -= 5
-		if card.jail_time_remaining <= 0:
-			jail_pile.remove_at(i)
-			discard_pile.append(card)
-			true_discards_this_cycle += 1
-			_emit_spent_to_discard(card)  # released, not discarded
-			print("[DECK] Released from jail: %s" % card.card_name)
-
-	# (Erase fuses and timed in-hand tweaks tick per tempo in tick_temp_mods,
-	# not per cycle.)
+	# (Jail clocks, Erase fuses and timed in-hand tweaks tick per tempo in
+	# tick_temp_mods, not per cycle.)
 
 	# Djinn Wishes: every wish held in hand sears its holder once per cycle.
 	if player_stats:
@@ -1323,7 +1313,24 @@ func _process_erase_timers(amount: int = 1) -> void:
 
 ## Timed in-hand tweaks (Ancestral Aid, Clean Exchange, Keep Them Guessing)
 ## run out after their exact tempo: main ticks this on every tempo step.
+## Jail N is N tempo, to the tempo (designer, 2026-12-01; until then the
+## clocks fell 5 at each cycle). A released card goes to the discard pile.
+func _process_jail_timers(amount: int = 1) -> void:
+	if amount <= 0:
+		return
+	for i in range(jail_pile.size() - 1, -1, -1):
+		var card = jail_pile[i]
+		card.jail_time_remaining -= amount
+		if card.jail_time_remaining <= 0:
+			card.jail_time_remaining = 0
+			jail_pile.remove_at(i)
+			discard_pile.append(card)
+			true_discards_this_cycle += 1
+			_emit_spent_to_discard(card)  # released, not discarded
+			print("[DECK] Released from jail: %s" % card.card_name)
+
 func tick_temp_mods(amount: int) -> void:
+	_process_jail_timers(amount)
 	_process_erase_timers(amount)  # Erase N is N tempo, to the tempo (designer, 2026-12-01)
 	_process_temp_mods(amount)
 	_process_hatch_timers(amount)

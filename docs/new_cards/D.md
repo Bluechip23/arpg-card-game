@@ -16,7 +16,7 @@ end of main's world effects (→ `NewCardsD.end_feint`),
 - **Internal Sickness** (`internal_sickness`) — Legendary · 80 mana, 1 tempo · ranged 5 · targets enemy · slots: Dagger / Wand / Axe · sheet: Offensive
   - Card text: Deal 10 damage. If this kills an enemy, draw 2 and Jail this card for 15 tempo.
   - Code: `NewCardsD._internal_sickness`: one hit through `Card._execute_slash` (10, physical, STR scaling, crit). On a kill the card moves from the discard pile to the jail pile (`jail(15)`) and then the deck draws 2 (jailed first, so an empty draw pile cannot reshuffle it back in). Plain Offensive: not an attack and not a spell — Disarm and Silence pass it by, it does not tick the DEX counter, takes no Strengthen (only Circle of Life's offensive one) and fires no attack procs; offensive riders (Deadly, on-hit debuffs, Surprise Opener) do apply.
-  - Mismatch / open question: the sheet gives no range — scaffolded as ranged 5. Jail clocks fall 5 per cycle, so "15 tempo" is 3 cycle ticks (11–15 tempo depending on where in the cycle the kill lands), like every other jail. Released, it goes to the discard pile (the engine's jail rule).
+  - Mismatch / open question: the sheet gives no range — scaffolded as ranged 5. Jail clocks count per tempo (since 2026-12-01; they fell 5 per cycle before), so 15 tempo is 15. Released, it goes to the discard pile (the engine's jail rule).
 
 - **Fan of Knives** (`fan_of_knives`) — Rare · 65 mana, 8 tempo · ranged 2 · targets self · slots: Dagger / Pocket · sheet: Attack
   - Card text: Discard up to 5 cards. Each card discarded deals 4 damage to a random enemy within range 2.

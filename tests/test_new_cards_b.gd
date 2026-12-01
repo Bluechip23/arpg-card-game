@@ -561,7 +561,7 @@ func _test_deep_breaths() -> void:
 	# Time served: back to the discard pile, like every jailed card.
 	for c in dm.jail_pile:
 		c.jail_time_remaining = 5
-	dm.process_turn()
+	dm._process_jail_timers(5)
 	_check(dm.jail_pile.is_empty() and dm.discard_pile.has(in_draw), "they return through the usual jail release")
 	# The next trigger of a returned instant grants 10 armor on top of its own 5.
 	dm.discard_pile.erase(in_draw)
@@ -602,9 +602,10 @@ func _test_self_admission() -> void:
 	_check(dm.jail_pile.has(pick) and pick.jail_time_remaining == 20 and not dm.hand.has(pick), "the chosen card is jailed for 20 tempo")
 	_check(dm.hand.has(other), "the other hand card stays")
 	_check(bm.get_buff(Buff.BuffType.STRENGTHEN) == null, "no payoff while it is away")
-	# Four cycles of jail, then the discard pile — still no payoff.
-	for _i in range(4):
-		dm.process_turn()
+	# 20 tempo of jail, to the tempo, then the discard pile — still no payoff.
+	dm._process_jail_timers(19)
+	_check(dm.jail_pile.has(pick) and pick.jail_time_remaining == 1, "after 19 tempo it is still jailed")
+	dm._process_jail_timers(1)
 	_check(dm.discard_pile.has(pick) and not pick.is_jailed(), "after 20 tempo it is released to the discard pile")
 	_check(bm.get_buff(Buff.BuffType.STRENGTHEN) == null, "released is not yet 'in your hand'")
 	# Drawn again: the payoff.
