@@ -291,7 +291,8 @@ const CARD_SLOT_LABELS := {
 	# Wet Metal, Shocked Attraction, Polarization, Shared Current, Paralysis,
 	# Overload, Shock Absorber — came with no slots: deck only. So did the
 	# Burn cards: Detonate Flames, Flame Thrower, Extinguish, Cauterize
-	# Wound, Ash to Riches.)
+	# Wound, Ash to Riches, Wielded Flame of Anor, Phoenix Whelming, Rolling
+	# Flame.)
 }
 
 ## Engrave cards from the sheet: they exist only inside an item slot.
@@ -423,6 +424,8 @@ const CARD_RARITIES := {
 	# The Burn cards (2026-12-01), likewise.
 	"detonate_flames": Rarity.RARE, "flame_thrower": Rarity.RARE, "extinguish": Rarity.RARE,
 	"cauterize_wound": Rarity.RARE, "ash_to_riches": Rarity.RARE,
+	"wielded_flame_of_anor": Rarity.RARE, "phoenix_whelming": Rarity.RARE, "rolling_flame": Rarity.RARE,
+	"ember": Rarity.BASIC,  # Rolling Flame's token
 	"cover": Rarity.LEGENDARY, "enchanted_quiver": Rarity.LEGENDARY, "fireball": Rarity.LEGENDARY,
 	"fountain_of_life": Rarity.LEGENDARY, "gift_from_the_phoenix": Rarity.LEGENDARY,
 	"halo": Rarity.LEGENDARY, "harness_lightning": Rarity.LEGENDARY,
@@ -484,6 +487,7 @@ const CARD_RARITIES := {
 # Shuriken), status junk, generated copies, and cards with their own bespoke
 # drop paths (Hydra Bite from the Hydra).
 const DROP_EXCLUDED_CARD_IDS := {
+	"ember": true,  # Rolling Flame's token
 	"sprinkle": true, "sprinkle_bomb": true, "splinter": true,
 	"shuriken": true, "savage_strike_copy": true,
 	"minor_wounds": true, "lightly_dazed": true, "djinn_wish": true, "heavy_greedy_cheese": true,
@@ -2710,7 +2714,8 @@ func _execute_card(target, player_stats: PlayerStats = null, deck_manager = null
 		"generator", "energizer", "blue_lightning", "wet_metal", "shocked_attraction", \
 		"polarization", "shared_current", "shock_paralysis", "overload", "shock_absorber":
 			NewCardsF.execute(self, target, player_stats, buff_mgr, damage_reduction_pct, self_damage_percent)  # the Shock cards
-		"detonate_flames", "flame_thrower", "extinguish", "cauterize_wound", "ash_to_riches":
+		"detonate_flames", "flame_thrower", "extinguish", "cauterize_wound", "ash_to_riches", \
+		"wielded_flame_of_anor", "phoenix_whelming", "rolling_flame", "ember":
 			pass  # the Burn cards: resolved by main through NewCardsG
 		"soul_consumption", "not_so_fast", "spiteful_sting", "pocket_shiv", \
 		"slow_and_steady_wins", "self_admission", "reverse_reverse", "foresight":
@@ -4990,6 +4995,10 @@ const CARD_IDS: Array[String] = [
 	"extinguish",
 	"cauterize_wound",
 	"ash_to_riches",
+	"wielded_flame_of_anor",
+	"phoenix_whelming",
+	"rolling_flame",
+	"ember",
 	"protection_from_alnitak",
 	"balance_of_alnilam",
 	"crack_of_mintaka",

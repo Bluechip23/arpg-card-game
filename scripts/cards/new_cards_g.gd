@@ -2,17 +2,29 @@ class_name NewCardsG
 extends RefCounted
 
 ## New cards, batch G (designer, 2026-12-01) — the Burn cards: Detonate
-## Flames, Flame Thrower, Extinguish, Cauterize Wound and Ash to Riches.
-## All five resolve on the board, so the shared files only carry:
+## Flames, Flame Thrower, Extinguish, Cauterize Wound, Ash to Riches,
+## Wielded Flame of Anor, Phoenix Whelming and Rolling Flame (with its
+## token, Ember). All resolve on the board, so the shared files only carry:
 ##   Card._execute_card                    -> a `pass` (nothing card-side)
 ##   main._apply_card_world_effects_inner  -> world_effects()
+##   DeckManager.play_card                 -> anor_burn_for() / anor_pay()
+##   main._on_erase_counted                -> note_erased()   (Phoenix Whelming)
+##   main._on_card_discarded / tempo tick  -> on_card_discarded() / on_tempo()  (Rolling Flame)
+##   BuffManager.sync_flag_buffs           -> sync_badges()
 ##   main's click handler                  -> the enemy pick (Flame Thrower's
 ##                                            targets) and Cauterize Wound's
 ##                                            melee reach on an ally
 ## docs/new_cards/G.md is the reference entry for each card, with the open
 ## questions. Tests: tests/test_new_cards_g.gd.
 
-const CARD_IDS := ["detonate_flames", "flame_thrower", "extinguish", "cauterize_wound", "ash_to_riches"]
+const CARD_IDS := ["detonate_flames", "flame_thrower", "extinguish", "cauterize_wound", "ash_to_riches",
+	"wielded_flame_of_anor", "phoenix_whelming", "rolling_flame", "ember"]
+
+# ---- PlayerStats metadata keys (a hero's standing effects) ----
+const ANOR := "ncg_anor_cards"           # int: cards whose mana is still to be paid in Burn
+const ROLLING := "ncg_rolling_left"      # int: tempo left on Rolling Flame
+# ---- DeckManager metadata key ----
+const ERASED := "ncg_erased"             # [{card, at}]: what was erased, and the tempo it went
 
 # ---- Numbers off the designer's messages ----
 const FLAME_TARGETS := 3                 # choose 3 targets; each gets 1/3 of your Burn
@@ -24,6 +36,11 @@ const CAUTERIZE_DEBUFFS := 2
 const CAUTERIZE_PARTS := 5               # 1/5 of the damage back...
 const CAUTERIZE_STEP := 3                # ...every 3 tempo, over 15 tempo
 const ASH_JAIL := 30                     # designer, 2026-12-01
+const ANOR_CARDS := 5                    # your next 5 cards
+const ANOR_MANA_PER_BURN := 5            # designer, 2026-12-01: 1 Burn per 5 mana
+const PHOENIX_TEMPO := 25                # designer, 2026-12-01: erased in the last 25 tempo
+const ROLLING_TEMPO := 25
+const EMBER_DAMAGE := 5
 
 
 static func _alive_enemy(e) -> bool:
@@ -72,6 +89,21 @@ static func world_effects(main, card: Card, target) -> bool:
 			_cauterize(main, target)
 		"ash_to_riches":
 			_ash_to_riches(main, card)
+		"wielded_flame_of_anor":
+			var st = main.player.get_stats()
+			st.set_meta(ANOR, ANOR_CARDS)  # a recast starts the five again
+			_sync(main.player)
+			main.add_battle_log("Wielded Flame of Anor: your next %d cards are paid in Burn." % ANOR_CARDS, Color(1.0, 0.6, 0.2))
+		"phoenix_whelming":
+			_phoenix(main)
+		"rolling_flame":
+			main.player.get_stats().set_meta(ROLLING, ROLLING_TEMPO)
+			_sync(main.player)
+			main.add_battle_log("Rolling Flame: an Ember for every card discarded (%d tempo)." % ROLLING_TEMPO, Color(1.0, 0.6, 0.2))
+		"ember":
+			if _alive_enemy(target):
+				FireTileSprite.burst(main, target.position + Vector3(0, target.BURN_FLAME_Y, 0))
+				target.take_damage(EMBER_DAMAGE, true, DamageTypes.Type.FIRE)
 		_:
 			return false
 	return true
@@ -263,3 +295,124 @@ static func ash_settle(main, deck, card: Card, picked: Array) -> void:
 		deck.draw_card()
 	deck.hand_updated.emit()
 	main.add_battle_log("Ash to Riches: %d card%s jailed for %d tempo, %d drawn" % [jailed, "" if jailed == 1 else "s", ASH_JAIL, jailed], Color(1.0, 0.7, 0.3))
+
+
+static func _sync(p) -> void:
+	if p and is_instance_valid(p) and p.has_method("get_buff_manager") and p.get_buff_manager():
+		p.get_buff_manager().sync_flag_buffs()
+
+
+# ---- Wielded Flame of Anor ----
+
+## DeckManager.play_card: the Burn this play costs in place of its mana (0
+## when the Flame is not up, the card has no mana cost, or it is a Maintain
+## card — those pay their mana as ever and use none of the five).
+static func anor_burn_for(card: Card, stats, mana_cost: int) -> int:
+	if card == null or stats == null or mana_cost <= 0 or card.maintain_cost > 0:
+		return 0
+	if int(stats.get_meta(ANOR, 0)) <= 0:
+		return 0
+	return ceili(float(mana_cost) / ANOR_MANA_PER_BURN)
+
+
+static func anor_pay(player_node, stats, debuff_mgr, burn: int) -> void:
+	debuff_mgr.apply_debuff(Debuff.create(Debuff.DebuffType.BURN, burn, 15))
+	var left: int = int(stats.get_meta(ANOR, 0)) - 1
+	if left > 0:
+		stats.set_meta(ANOR, left)
+	else:
+		stats.remove_meta(ANOR)
+	_sync(player_node)
+
+
+# ---- Phoenix Whelming ----
+
+## main._on_erase_counted: every card a deck loses to Erase is remembered
+## with the tempo it went (only as long as Phoenix Whelming could reach it).
+static func note_erased(main, deck, card: Card) -> void:
+	if deck == null or card == null or main.tempo_manager == null:
+		return
+	var now: int = main.tempo_manager.global_tempo
+	var log: Array = deck.get_meta(ERASED, [])
+	log = log.filter(func(e): return now - int(e["at"]) <= PHOENIX_TEMPO)
+	log.append({"card": card, "at": now})
+	deck.set_meta(ERASED, log)
+
+
+## The cards Phoenix Whelming would bring back right now. The cards an enemy
+## or a drawback forced on you (Webbed, Lightly Dazed, a Wish...) stay gone.
+static func phoenix_cards(main, deck) -> Array:
+	var now: int = main.tempo_manager.global_tempo
+	var out: Array = []
+	for e in deck.get_meta(ERASED, []):
+		var c: Card = e["card"]
+		if now - int(e["at"]) <= PHOENIX_TEMPO and c != null and not c.is_negative_card() and not deck.holds_card(c):
+			out.append(c)
+	return out
+
+
+static func _phoenix(main) -> void:
+	var deck = main.deck_manager
+	var back: Array = phoenix_cards(main, deck)
+	for c in back:
+		c.erase_tempo_remaining = c.erase_tempo  # a fresh fuse
+		c.clear_temp_mods()
+		deck.shuffle_card_into_draw_pile(c)
+	deck.set_meta(ERASED, [])
+	deck.hand_updated.emit()
+	main.update_deck_info()
+	main.add_battle_log("Phoenix Whelming: %d erased card%s return%s to your draw pile" % [back.size(), "" if back.size() == 1 else "s",
+		"s" if back.size() == 1 else ""], Color(1.0, 0.6, 0.2))
+
+
+# ---- Rolling Flame ----
+
+## main._on_card_discarded: while Rolling Flame runs, every card that reaches
+## the discard pile (played or discarded) puts an Ember in the hand.
+static func on_card_discarded(main, card: Card) -> void:
+	var deck = main.deck_manager
+	if deck == null or card == null or deck.player_stats == null:
+		return
+	if int(deck.player_stats.get_meta(ROLLING, 0)) <= 0 or not (card in deck.discard_pile):
+		return
+	deck.add_card_to_hand(Card.create_by_id("ember"))
+
+
+## main's tempo tick: Rolling Flame's 25 tempo.
+static func on_tempo(main, amount: int) -> void:
+	if amount <= 0:
+		return
+	for p in main._all_players():
+		if not is_instance_valid(p) or not p.has_method("get_stats") or p.get_stats() == null:
+			continue
+		var st = p.get_stats()
+		var left: int = int(st.get_meta(ROLLING, 0))
+		if left <= 0:
+			continue
+		left -= amount
+		if left > 0:
+			st.set_meta(ROLLING, left)
+		else:
+			st.remove_meta(ROLLING)
+		_sync(p)
+
+
+static func clear_stats(stats) -> void:
+	if stats == null:
+		return
+	for k in [ANOR, ROLLING]:
+		if stats.has_meta(k):
+			stats.remove_meta(k)
+
+
+## BuffManager.sync_flag_buffs: the badges.
+static func sync_badges(bm) -> void:
+	var st = bm.owner_stats
+	var anor: int = int(st.get_meta(ANOR, 0)) if st != null else 0
+	bm._sync_generic("wielded_flame_of_anor", anor > 0, "Wielded Flame of Anor",
+		"Your next %d card%s: the mana cost is paid in Burn on you, 1 per %d mana (not Maintain cards)" % [anor, "" if anor == 1 else "s", ANOR_MANA_PER_BURN],
+		Color(1.0, 0.55, 0.15), -1, anor)
+	var rolling: int = int(st.get_meta(ROLLING, 0)) if st != null else 0
+	bm._sync_generic("rolling_flame", rolling > 0, "Rolling Flame",
+		"Whenever a card goes to your discard pile, put an Ember in your hand (%d tempo left)" % rolling,
+		Color(1.0, 0.45, 0.1), rolling, 1)

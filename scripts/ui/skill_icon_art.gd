@@ -406,6 +406,9 @@ const CARD_PAINTINGS := {
 	"extinguish": "extinguish",
 	"cauterize_wound": "cauterize_wound",
 	"ash_to_riches": "ash_to_riches",
+	"wielded_flame_of_anor": "wielded_flame_of_anor",
+	"phoenix_whelming": "phoenix_whelming",
+	"rolling_flame": "rolling_flame",
 }
 
 # ---------------------------------------------------------------------------
@@ -438,7 +441,7 @@ const CARDS := {
 	"territorial_mark": "game_48", "shepherds_mark": "game_48",
 	"round_em_up": "game_48", "neither_man_nor_beast": "game_48",
 	# Spells
-	"fireball": "game_26", "spark": "rpg_12", "chain_lightning": "rpg_12",
+	"fireball": "game_26", "ember": "game_26", "spark": "rpg_12", "chain_lightning": "rpg_12",
 	"god_of_thunder": "rpg_25", "harness_lightning": "pack_70", "crack_of_mintaka": "rpg_25",
 	"energy_ball": "rpg_47", "energy_barrier": "rpg_41",
 	"endured_tolerance": "passive_patience_is_a_virtue", "mage_shield": "game_12",

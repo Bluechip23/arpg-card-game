@@ -610,6 +610,12 @@ SINGLES = {
     # A wide painting: the gambler and his arc of burning cards, the ruin
     # and the market either side of him.
     "ash_to_riches": ("card_art_ash_to_riches.webp", (145, 0, 1528, 941)),
+    # The wizard afloat in his sphere of fire, the orcs below.
+    "wielded_flame_of_anor": ("card_art_wielded_flame_of_anor.webp", (0, 0, 1536, 1024)),
+    # A tall painting: the masked eyes and the phoenix's head over his shoulder.
+    "phoenix_whelming": ("card_art_phoenix_whelming.webp", (0, 90, 1122, 853)),
+    # The burning ball rolling down the snow.
+    "rolling_flame": ("card_art_rolling_flame.webp", (0, 60, 1448, 1045)),
 }
 
 # card_id -> (source, box): a single object to be seen whole (a gem, a

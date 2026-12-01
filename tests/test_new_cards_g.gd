@@ -1,7 +1,8 @@
 extends SceneTree
 
 ## The Burn cards (docs/new_cards/G.md; designer, 2026-12-01): Detonate
-## Flames, Flame Thrower, Extinguish, Cauterize Wound, Ash to Riches. Every
+## Flames, Flame Thrower, Extinguish, Cauterize Wound, Ash to Riches,
+## Wielded Flame of Anor, Phoenix Whelming, Rolling Flame (and Ember). Every
 ## card is played through the REAL play path in a booted main.tscn (the
 ## dojo): DeckManager.play_card charges the mana, TempoManager ticks the
 ## card's tempo, _resolve_queued_card runs main's world effects. Each check
@@ -46,6 +47,9 @@ func _run() -> void:
 	_test_extinguish()
 	_test_cauterize()
 	_test_ash_to_riches()
+	_test_anor()
+	_test_phoenix()
+	_test_rolling_flame()
 	print("=== %d failure(s) ===" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -240,7 +244,8 @@ func _test_taxonomy() -> void:
 		var c := Card.create_by_id(cid)
 		_check(c != null and Card.CARD_IDS.has(cid), "%s is in the catalogue" % cid)
 		_check(c.card_type == Card.CardType.UTILITY and not c.is_offensive() and c.school != Card.CardSchool.SPELL, "%s: a utility" % cid)
-		_check(SkillIconArt.CARD_PAINTINGS.has(cid) and ResourceLoader.exists(SkillIconArt.CARD_ART_DIR + cid + ".png"), "%s has its painting" % cid)
+		if cid != "ember":  # the token came with no painting: it wears a pack fire icon
+			_check(SkillIconArt.CARD_PAINTINGS.has(cid) and ResourceLoader.exists(SkillIconArt.CARD_ART_DIR + cid + ".png"), "%s has its painting" % cid)
 		_check(c.element == "red" and c.resolve_tick == 1, "%s: the Burn element, landing on the first tick" % cid)
 	_check(Card.create_by_id("detonate_flames").get_effective_range() == 5, "Detonate Flames: range 5")
 	_check(Card.create_by_id("extinguish").get_range_display() == "Ranged 3", "Extinguish: Ranged 3")
@@ -427,3 +432,137 @@ func _test_ash_to_riches() -> void:
 	_answer_picker(0)
 	_finish()
 	_check(dm.jail_pile.is_empty() and dm.draw_pile.size() == 1, "none chosen: none jailed, none drawn")
+
+# ---------------------------------------------------------------- Wielded Flame of Anor
+
+func _badge(key: String) -> Buff:
+	bm.sync_flag_buffs()
+	return bm._get_generic(key)
+
+func _test_anor() -> void:
+	print("-- Wielded Flame of Anor --")
+	_clean()
+	NewCardsG.clear_stats(stats)
+	var foes: Array = _field([Vector2i(1, 0)])
+	var r := _play(Card.create_by_id("wielded_flame_of_anor"), main.player)
+	var t := _finish()
+	_check(r["played"] and r["mana"] == 10 and t == 1, "10 mana and 1 tempo, paid in mana itself (%d mana, %d tempo)" % [r["mana"], t])
+	_check(int(stats.get_meta(NewCardsG.ANOR, 0)) == 5 and _badge("wielded_flame_of_anor") != null, "your next 5 cards are marked, with a badge")
+	# A 50-mana card: 10 Burn, no mana.
+	var gen := Card.create_by_id("generator")  # 30 mana
+	r = _play(gen, foes[0], null, _at(func(): return {"burn": NewCardsG.burn_on_hero(main.player)}))
+	_finish()
+	_check(r["played"] and r["mana"] == 0, "the next card costs no mana (%d)" % r["mana"])
+	_check(r["snap"].get("burn") == 6, "its 30 mana is 6 Burn on you (%s)" % str(r["snap"].get("burn")))
+	_check(int(stats.get_meta(NewCardsG.ANOR, 0)) == 4, "4 cards left")
+	# Rounded up; playable with no mana at all.
+	dbm.clear_all_debuffs()
+	stats.current_mana = 0
+	var ex := Card.create_by_id("generator")  # lands on its first tick, before any Burn ticks
+	ex.mana_cost = 52
+	r = _play(ex, foes[0], null, _at(func(): return {"burn": NewCardsG.burn_on_hero(main.player)}))
+	_finish()
+	_check(r["played"] and r["snap"].get("burn") == 11, "with no mana at all a 52-mana card is played for 11 Burn (%s)" % str(r["snap"].get("burn")))
+	stats.current_mana = 1000
+	# Not a Maintain card: it pays mana and uses none of the five.
+	dbm.clear_all_debuffs()
+	var halo := Card.create_by_id("halo")
+	var left: int = int(stats.get_meta(NewCardsG.ANOR, 0))
+	r = _play(halo, main.player)
+	_finish()
+	_check(halo.maintain_cost > 0 and r["mana"] > 0 and NewCardsG.burn_on_hero(main.player) == 0, "a Maintain card pays its mana, no Burn (%d mana)" % r["mana"])
+	_check(int(stats.get_meta(NewCardsG.ANOR, 0)) == left, "…and uses none of the five")
+	for mc in dm.maintained_cards.duplicate():
+		dm.maintained_cards.erase(mc)
+	stats.maintained_mana = 0
+	# The rest of the five, then mana again.
+	for i in range(left):
+		dbm.clear_all_debuffs()
+		_play(Card.create_by_id("generator"), foes[0])
+		_finish()
+	_check(not stats.has_meta(NewCardsG.ANOR) and _badge("wielded_flame_of_anor") == null, "after 5 cards the Flame is spent")
+	dbm.clear_all_debuffs()
+	r = _play(Card.create_by_id("generator"), foes[0])
+	_finish()
+	_check(r["mana"] == 30 and NewCardsG.burn_on_hero(main.player) == 0, "the sixth card pays mana again")
+
+# ---------------------------------------------------------------- Phoenix Whelming
+
+func _test_phoenix() -> void:
+	print("-- Phoenix Whelming --")
+	_clean()
+	_field([])
+	dm.set_meta(NewCardsG.ERASED, [])
+	var old := Card.create_by_id("slash")
+	var recent := Card.create_by_id("block")
+	var curse := Card.create_by_id("paralysis")
+	dm.note_erased(old)
+	_tempo(26)
+	dm.note_erased(recent)
+	dm.note_erased(curse)
+	# One erased by its own fuse, out of the hand.
+	var fused := Card.create_by_id("ember")
+	dm.hand.append(fused)
+	_tempo(6)
+	_check(not dm.holds_card(fused), "(an Ember left in the hand burns away on its fuse)")
+	var r := _play(Card.create_by_id("phoenix_whelming"), main.player)
+	var t := _finish()
+	_check(r["played"] and r["mana"] == 180 and t == 0, "180 mana and no tempo (%d mana, %d tempo)" % [r["mana"], t])
+	_check(recent in dm.draw_pile and fused in dm.draw_pile, "cards erased in the last 25 tempo return to the draw pile")
+	_check(fused.erase_tempo_remaining == 5, "a returned card's Erase fuse is whole again")
+	_check(not dm.holds_card(old), "one erased longer ago stays gone")
+	_check(not dm.holds_card(curse), "a card an enemy forced on you (Webbed) stays gone")
+	dm.draw_pile.clear()
+	_play(Card.create_by_id("phoenix_whelming"), main.player)
+	_finish()
+	_check(dm.draw_pile.is_empty(), "nothing returns twice")
+
+# ---------------------------------------------------------------- Rolling Flame
+
+func _embers() -> int:
+	return dm.hand.filter(func(c): return c.card_id == "ember").size()
+
+func _test_rolling_flame() -> void:
+	print("-- Rolling Flame --")
+	_clean()
+	NewCardsG.clear_stats(stats)
+	var foes: Array = _field([Vector2i(3, 0)])
+	var r := _play(Card.create_by_id("rolling_flame"), main.player)
+	var t := _finish()
+	_check(r["played"] and r["mana"] == 80 and t == 0, "80 mana and no tempo (%d mana, %d tempo)" % [r["mana"], t])
+	_check(_embers() == 0, "its own trip to the discard pile makes no Ember")
+	_check(int(stats.get_meta(NewCardsG.ROLLING, 0)) == 25 and _badge("rolling_flame") != null, "25 tempo, with a badge")
+	# A played card goes to the discard pile: an Ember.
+	_play(Card.create_by_id("wet_metal"), foes[0])
+	_check(_embers() == 1, "a played card reaches the discard pile: an Ember in hand (%d)" % _embers())
+	_finish()
+	# A discarded card too.
+	# (The first Ember may have burned away on its fuse by now: count from here.)
+	var had: int = _embers()
+	var junk := Card.create_by_id("block")
+	dm.hand.append(junk)
+	dm.discard_card_from_hand(junk)
+	_check(_embers() == had + 1, "a discarded card: another Ember (%d)" % _embers())
+	# The Ember itself.
+	var em: Card = dm.hand.filter(func(c): return c.card_id == "ember")[0]
+	_check(em.card_type == Card.CardType.UTILITY and em.erase_tempo == 5 and em.get_rarity() == Card.Rarity.BASIC, "Ember: a utility token with Erase 5")
+	foes[0].current_health = foes[0].max_health
+	r = _play(em, foes[0], null, _at(func(): return {"lost": _lost(foes[0])}))
+	t = _finish()
+	_check(r["mana"] == 25 and t == 1, "Ember: 25 mana and 1 tempo (%d mana, %d tempo)" % [r["mana"], t])
+	_check(r["snap"].get("lost") == 5, "Ember: 5 damage (%s)" % str(r["snap"].get("lost")))
+	# A full hand takes no Ember.
+	dm.hand.clear()
+	for i in range(dm.get_hand_cap()):
+		dm.hand.append(Card.create_by_id("heal"))
+	dm.discard_pile.append(Card.create_by_id("block"))
+	dm.card_discarded.emit(dm.discard_pile[-1])
+	_check(_embers() == 0, "a full hand has no room for the Ember")
+	dm.hand.clear()
+	# After 25 tempo it stops.
+	_tempo(26)
+	_check(not stats.has_meta(NewCardsG.ROLLING) and _badge("rolling_flame") == null, "after 25 tempo Rolling Flame is over")
+	junk = Card.create_by_id("block")
+	dm.hand.append(junk)
+	dm.discard_card_from_hand(junk)
+	_check(_embers() == 0, "…and discards make no more Embers")

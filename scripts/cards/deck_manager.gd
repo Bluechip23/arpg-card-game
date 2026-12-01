@@ -869,9 +869,14 @@ func play_card(index: int, target, player_node = null, defer_execution: bool = f
 
 	# Demonic Rage: mana costs use health instead, at the standing
 	# 10-mana-per-1-HP exchange rate (mana runs on a x10 scale; HP does not).
+	# Wielded Flame of Anor: the mana of the next cards is paid in Burn on
+	# the caster instead (never a Maintain card's). It goes before Demonic
+	# Rage, which is then neither used nor spent.
+	var anor_burn: int = NewCardsG.anor_burn_for(card, player_stats, mana_cost) if debuff_mgr else 0
+
 	var demonic_rage_active = false
 	var demonic_rage_hp_cost = maxi(1, ceili(mana_cost / 10.0)) if mana_cost > 0 else 0
-	if mana_cost > 0 and player_node and player_node.has_method("get_buff_manager"):
+	if mana_cost > 0 and anor_burn == 0 and player_node and player_node.has_method("get_buff_manager"):
 		var dr_buff_mgr = player_node.get_buff_manager()
 		if dr_buff_mgr and dr_buff_mgr.has_demonic_rage():
 			demonic_rage_active = true
@@ -880,7 +885,7 @@ func play_card(index: int, target, player_node = null, defer_execution: bool = f
 				print("[DECK] Demonic Rage: not enough health to pay %d!" % demonic_rage_hp_cost)
 				return { "played": false, "half_tempo": false }
 
-	if not demonic_rage_active:
+	if not demonic_rage_active and anor_burn == 0:
 		if player_stats and not player_stats.has_mana(mana_cost):
 			print("[DECK] Not enough mana! Need %d, have %d" % [mana_cost, int(player_stats.current_mana)])
 			return { "played": false, "half_tempo": false }
@@ -900,7 +905,10 @@ func play_card(index: int, target, player_node = null, defer_execution: bool = f
 	# back exactly (mana normally; health when Demonic Rage footed the bill).
 	var mana_paid := 0
 	var health_paid := 0
-	if player_stats and mana_cost > 0:
+	if anor_burn > 0:
+		NewCardsG.anor_pay(player_node, player_stats, debuff_mgr, anor_burn)
+		print("[DECK] Wielded Flame of Anor: paid %d Burn instead of %d mana" % [anor_burn, mana_cost])
+	elif player_stats and mana_cost > 0:
 		if demonic_rage_active:
 			# Spend health instead of mana (10 mana = 1 HP)
 			var dr_buff_mgr = player_node.get_buff_manager()

@@ -1,16 +1,20 @@
 # New cards — batch G (the Burn cards)
 
-Designer, 2026-12-01: five cards that spend Burn, each with its painting.
-What the code does for each, in the style of `docs/CARD_REFERENCE.md`. All
-five live in `scripts/cards/new_cards_g.gd` (`NewCardsG`) and resolve on the
+Designer, 2026-12-01: eight fire cards, each with its painting (five that
+spend Burn, then Wielded Flame of Anor, Phoenix Whelming and Rolling Flame
+with its token, Ember). What the code does for each, in the style of
+`docs/CARD_REFERENCE.md`. All live in `scripts/cards/new_cards_g.gd` (`NewCardsG`) and resolve on the
 board. Tests: `tests/test_new_cards_g.gd`.
 
 Hooks: `Card._execute_card` (a `pass`), `main._apply_card_world_effects_inner`
 (→ `NewCardsG.world_effects`), main's click handler (the enemy pick now
-takes a card's own `on_pick`; Cauterize Wound's melee reach on an ally), and
-`main._update_smoke_zones` (a cloud may carry its picture on the ground).
+takes a card's own `on_pick`; Cauterize Wound's melee reach on an ally),
+`main._update_smoke_zones` (a cloud may carry its picture on the ground),
+`DeckManager.play_card` (Wielded Flame of Anor pays the mana in Burn),
+`main._on_erase_counted` (Phoenix Whelming's memory), `main._on_card_discarded`
+and the tempo tick (Rolling Flame), `BuffManager.sync_flag_buffs` (badges).
 
-**Common to all five — the message gave none of these, so they are
+**Common to all of them — the message gave none of these, so they are
 scaffolded:** rarity **Rare**; **no slots** (deck only); element red (Burn);
 type **Utility** (none is called a spell or an attack, so none is offensive:
 no Strengthen, Attune, crit or on-hit riders, and Silence and Disarm pass
@@ -45,3 +49,23 @@ armor, then 5 Burn is used up.
   - Text: Jail any number of cards from your hand for 30 tempo, then draw that many.
   - Code: when it resolves, the hand picker opens (toggle any cards, Done). Each chosen card goes to the jail pile for 30 tempo (designer, 2026-12-01) through `NewCardsB.jail_card`, then the deck draws one card per card jailed (ordinary draws). Choosing none jails and draws nothing.
   - Mismatch / open question: X is the player's choice, made as the card resolves. · Jail clocks fall 5 per cycle, so "30 tempo" is 6 cycle ticks, as every jail. · Released cards go to the discard pile (the engine's jail rule).
+
+- **Wielded Flame of Anor** (`wielded_flame_of_anor`) — Rare · 10 mana, 1 tempo · targets self · slots: none · Utility
+  - Text: The mana cost of your next 5 cards is paid in Burn on yourself instead: 1 Burn per 5 mana. Does not work with Maintain cards.
+  - Code: puts 5 charges on the caster (a badge counts them; a recast sets 5 again). In `DeckManager.play_card`, while charges remain, a card with a mana cost and no Maintain is not charged mana and needs none: the caster gains `ceil(cost / 5)` Burn (designer, 2026-12-01) and a charge is spent. The cost read is the final one, after every discount and surcharge.
+  - Mismatch / open question: **a card that costs 0 mana uses none of the five** (nothing to pay), and neither does a Maintain card, which pays mana as ever. · It goes before Demonic Rage: a card paid in Burn spends no Rage charge. · Health costs (Mind Mend, the Bow of Arash's half) are still paid in health. · Cards played from the Quiver or by Manifest do not go through this path and pay mana. · No duration: the five wait until used.
+
+- **Phoenix Whelming** (`phoenix_whelming`) — Rare · 180 mana, 0 tempo · targets self · slots: none · Utility
+  - Text: Every card of yours erased in the last 25 tempo returns, shuffled into your draw pile.
+  - Code: every Erase a deck suffers (`DeckManager.erase_counted`: an Erase fuse running out, erase-on-play, an enemy's erase) is noted with the tempo it happened. Playing the card shuffles each one noted in the last 25 tempo (designer, 2026-12-01) into the draw pile, its Erase fuse whole again, and forgets it.
+  - Mismatch / open question: **the cards an enemy or a drawback forced on you are not brought back** (Webbed, Lightly Dazed, Minor Wounds, a Djinn's Wish, Infest…) — say if they should be. · Tokens come back like any card (Embers, an Energy Barrier). · "Place them in your draw pile" is read as shuffled in. · The memory is not written to save files.
+
+- **Rolling Flame** (`rolling_flame`) — Rare · 80 mana, 0 tempo · targets self · slots: none · Utility
+  - Text: For 25 tempo, whenever a card goes to your discard pile, put an Ember in your hand.
+  - Code: a 25-tempo clock on the caster (a badge counts it; a recast restarts it). While it runs, every card that reaches the discard pile — played or discarded — adds an Ember to the hand (`DeckManager.card_discarded`, read only when the card really is in the discard pile).
+  - Mismatch / open question: **a played Ember goes to the discard pile too, so it makes another Ember** — the flame keeps rolling for as long as you pay 25 mana and 1 tempo each; say if Embers should not count. · A full hand takes no Ember (it is lost). · Rolling Flame's own trip to the discard pile makes none. · Cards that go elsewhere when played (jailed, maintained, erased, a Sticky card back to hand) make none. · In co-op only the first hero's deck is listened to.
+
+- **Ember** (`ember`) — Basic token · 25 mana, 1 tempo · Ranged 5 · targets enemy · Erase 5 · Utility
+  - Text: Deal 5 damage. Erase 5.
+  - Code: 5 fire damage to the enemy, flat. Erase 5 is the game's Erase keyword: left in the hand it is erased when its fuse runs out. Never in drops or the Card Dealer's shop.
+  - Mismatch / open question: **no type or range was given** — a Utility at range 5, so its 5 is flat (no INT or STR, no crit, no on-hit riders). · Erase fuses fall 5 per cycle, so "Erase 5" goes at the next cycle, 1 to 5 tempo after it arrives — as every Erase fuse does. · **Art**: no painting came for it; it wears the pack fire icon Fireball's small icon uses.

@@ -5964,6 +5964,7 @@ func _on_tempo_advanced(global_total: int, amount: int) -> void:
 	_update_smoke_zones(amount)
 	NewCardsE.on_tempo(self, amount)  # batch E clocks: the Ward, fog, crates, lions
 	NewCardsF.on_tempo(self, amount)  # Shock Absorber's balls of lightning
+	NewCardsG.on_tempo(self, amount)  # Rolling Flame's 25 tempo
 	# Bone-arrow skeletons sprint at whatever their quiver's kill left behind.
 	_update_skeletons(amount)
 	# Spirit bows stalk and shoot; budded turrets just shoot.
@@ -7651,6 +7652,7 @@ func _on_non_play_discard(_card: Card) -> void:
 #endregion
 #region DISCARD & DRAW HANDLERS
 func _on_card_discarded(card: Card) -> void:
+	NewCardsG.on_card_discarded(self, card)  # Rolling Flame: an Ember for every card that reaches the discard pile
 	# Sphere grid passive triggers for discard
 	progression_triggers._trigger_sphere_passives("on_discard", {"card": card})
 	# (Skill-tree discard passives and the "if discarded" card effects listen
@@ -16765,6 +16767,7 @@ func _on_card_erased(card: Card) -> void:
 ## tiles of movement are free (the Shadow Cowl's shift). `dm` says whose
 ## deck the card left (co-op: the shift goes to that hero).
 func _on_erase_counted(_card: Card, dm) -> void:
+	NewCardsG.note_erased(self, dm, _card)  # Phoenix Whelming remembers what was erased, and when
 	var who = _p2_player if (dm != null and dm == _p2_deck_manager and _p2_player) else (_p1_player if _p1_player else player)
 	if who == null or who.get_inventory() == null or who.get_stats() == null:
 		return
