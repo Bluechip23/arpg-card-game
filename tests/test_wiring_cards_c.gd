@@ -661,9 +661,9 @@ func _test_lightly_dazed() -> void:
 	dm.hand.erase(ld)
 	dm.discard_pile.append(ld)
 	for _i in range(7):
-		dm._process_erase_timers()
+		dm._process_erase_timers(5)
 	_check(dm.discard_pile.has(ld), "…still there after 35 tempo")
-	dm._process_erase_timers()
+	dm._process_erase_timers(5)
 	_check(not dm.discard_pile.has(ld), "…erased after 40")
 
 func _test_living_armor() -> void:
@@ -835,7 +835,7 @@ func _test_minor_wounds() -> void:
 	dm.hand.erase(mw)
 	dm.draw_pile.append(mw)
 	for _i in range(8):
-		dm._process_erase_timers()
+		dm._process_erase_timers(5)
 	_check(not dm.draw_pile.has(mw), "…Erase 40")
 
 func _test_mirror_mirror() -> void:

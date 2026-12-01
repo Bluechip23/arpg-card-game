@@ -1243,9 +1243,8 @@ func process_turn() -> void:
 			_emit_spent_to_discard(card)  # released, not discarded
 			print("[DECK] Released from jail: %s" % card.card_name)
 
-	# Process Erase: tick down erase timers on all cards and delete expired ones
-	_process_erase_timers()
-	# (Timed in-hand tweaks tick per tempo in tick_temp_mods, not per cycle.)
+	# (Erase fuses and timed in-hand tweaks tick per tempo in tick_temp_mods,
+	# not per cycle.)
 
 	# Djinn Wishes: every wish held in hand sears its holder once per cycle.
 	if player_stats:
@@ -1276,8 +1275,12 @@ func jail_burden_card(index: int) -> bool:
 ## erase_waits_for_glut hold their Erase fuse until it is false.
 var glut_active: Callable = Callable()
 
-func _process_erase_timers() -> void:
-	## Tick down erase_tempo_remaining on cards with erase_tempo > 0.
+func _process_erase_timers(amount: int = 1) -> void:
+	## Tick down erase_tempo_remaining on cards with erase_tempo > 0, by the
+	## tempo that passed: "Erase 5" erases in 5 tempo, exactly (designer,
+	## 2026-12-01; until then fuses fell 5 at each cycle).
+	if amount <= 0:
+		return
 	## A card the player chose keeps its fuse only while it sits in the
 	## HAND — a token resting in the draw/discard piles keeps its fuse intact.
 	## A negative card (Card.is_negative_card — Lightly Dazed, Minor Wounds)
@@ -1300,7 +1303,7 @@ func _process_erase_timers() -> void:
 			# Endured Tolerance's fuse waits for the Glut to end.
 			if card.erase_waits_for_glut and glut_active.is_valid() and glut_active.call():
 				continue
-			card.erase_tempo_remaining -= 5
+			card.erase_tempo_remaining -= amount
 			if card.erase_tempo_remaining > 0:
 				continue
 			# A scried card burning away off the top of the draw pile takes
@@ -1321,6 +1324,7 @@ func _process_erase_timers() -> void:
 ## Timed in-hand tweaks (Ancestral Aid, Clean Exchange, Keep Them Guessing)
 ## run out after their exact tempo: main ticks this on every tempo step.
 func tick_temp_mods(amount: int) -> void:
+	_process_erase_timers(amount)  # Erase N is N tempo, to the tempo (designer, 2026-12-01)
 	_process_temp_mods(amount)
 	_process_hatch_timers(amount)
 	NewCardsD.tick_tithe(self, amount)  # Berserker's Tithe: its 40-tempo clock, in every pile

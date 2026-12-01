@@ -123,7 +123,7 @@ func _test_follows_its_card() -> void:
 	var fuse: Card = deck.hand[0]
 	fuse.erase_tempo = 5
 	fuse.erase_tempo_remaining = 5
-	deck._process_erase_timers()
+	deck._process_erase_timers(5)
 	_check(not deck.hand.has(fuse), "the erase token is gone")
 	_check(dm.is_card_hexed(deck.hand.find(target)) and _hexed_slots(dm, deck).size() == 1,
 		"erase: the hex stays on its card (slot %d)" % deck.hand.find(target))

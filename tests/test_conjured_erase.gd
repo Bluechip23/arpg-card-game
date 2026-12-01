@@ -54,7 +54,7 @@ func _boot() -> void:
 
 func _cycle() -> void:
 	## One 5-tempo cycle of erase fuses (what process_turn runs each cycle).
-	main.deck_manager._process_erase_timers()
+	main.deck_manager._process_erase_timers(5)
 
 func _in_hand(card: Card) -> bool:
 	return card in main.deck_manager.hand

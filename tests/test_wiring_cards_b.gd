@@ -600,11 +600,11 @@ func _t_endured_tolerance() -> void:
 	var held := Card.create_endured_tolerance(5)
 	dm.hand.append(held)
 	main.glut_tempo_remaining = 10
-	dm._process_erase_timers()
+	dm._process_erase_timers(5)
 	_check(held.erase_tempo_remaining == 20, "its Erase fuse waits while Glutted")
 	main.glut_tempo_remaining = 0
 	for i in range(4):
-		dm._process_erase_timers()
+		dm._process_erase_timers(5)
 	_check(not dm.hand.has(held), "then it erases after 20 tempo")
 
 func _t_energy_ball() -> void:
@@ -630,7 +630,7 @@ func _t_energy_barrier() -> void:
 	_check(stats.current_armor == 5, "Energy Barrier: gain 5 armor (%d)" % stats.current_armor)
 	var held := Card.create_energy_barrier(5)
 	dm.hand.append(held)
-	dm._process_erase_timers()
+	dm._process_erase_timers(5)
 	_check(not dm.hand.has(held), "Erase 1: gone at the next erase tick")
 
 func _t_escape_and_bewilder() -> void:

@@ -243,6 +243,10 @@ func _test_taxonomy() -> void:
 	for cid in NewCardsG.CARD_IDS:
 		var c := Card.create_by_id(cid)
 		_check(c != null and Card.CARD_IDS.has(cid), "%s is in the catalogue" % cid)
+		if cid == "ember":
+			_check(c.is_offensive() and not c.is_attack() and c.school != Card.CardSchool.SPELL and CardUI.frame_for(c) == CardUI.FRAMES["offensive"],
+				"ember: an Offensive card (neither attack nor spell), in the Offensive frame")
+			continue
 		_check(c.card_type == Card.CardType.UTILITY and not c.is_offensive() and c.school != Card.CardSchool.SPELL, "%s: a utility" % cid)
 		if cid != "ember":  # the token came with no painting: it wears a pack fire icon
 			_check(SkillIconArt.CARD_PAINTINGS.has(cid) and ResourceLoader.exists(SkillIconArt.CARD_ART_DIR + cid + ".png"), "%s has its painting" % cid)
@@ -503,7 +507,7 @@ func _test_phoenix() -> void:
 	# One erased by its own fuse, out of the hand.
 	var fused := Card.create_by_id("ember")
 	dm.hand.append(fused)
-	_tempo(6)
+	_tempo(5)
 	_check(not dm.holds_card(fused), "(an Ember left in the hand burns away on its fuse)")
 	var r := _play(Card.create_by_id("phoenix_whelming"), main.player)
 	var t := _finish()
@@ -545,12 +549,28 @@ func _test_rolling_flame() -> void:
 	_check(_embers() == had + 1, "a discarded card: another Ember (%d)" % _embers())
 	# The Ember itself.
 	var em: Card = dm.hand.filter(func(c): return c.card_id == "ember")[0]
-	_check(em.card_type == Card.CardType.UTILITY and em.erase_tempo == 5 and em.get_rarity() == Card.Rarity.BASIC, "Ember: a utility token with Erase 5")
+	_check(em.is_offensive() and em.erase_tempo == 5 and em.get_rarity() == Card.Rarity.BASIC, "Ember: an Offensive token with Erase 5")
+	_check(int(main.get_card_vacuum_values(em).get("damage", 0)) == _spell(5), "Ember's face shows its 5 scaled with INT")
 	foes[0].current_health = foes[0].max_health
 	r = _play(em, foes[0], null, _at(func(): return {"lost": _lost(foes[0])}))
 	t = _finish()
 	_check(r["mana"] == 25 and t == 1, "Ember: 25 mana and 1 tempo (%d mana, %d tempo)" % [r["mana"], t])
-	_check(r["snap"].get("lost") == 5, "Ember: 5 damage (%s)" % str(r["snap"].get("lost")))
+	_check(r["snap"].get("lost") == _spell(5) and _spell(5) > 5, "Ember: 5 damage, scaled with INT (%s)" % str(r["snap"].get("lost")))
+	stats.intelligence += 7
+	var em2 := Card.create_by_id("ember")
+	foes[0].current_health = foes[0].max_health
+	r = _play(em2, foes[0], null, _at(func(): return {"lost": _lost(foes[0])}))
+	_finish()
+	_check(r["snap"].get("lost") == _spell(5), "…more INT, more damage (%s)" % str(r["snap"].get("lost")))
+	stats.intelligence -= 7
+	# Erase 5 is 5 tempo, to the tempo.
+	dm.hand.clear()
+	var fuse := Card.create_by_id("ember")
+	dm.hand.append(fuse)
+	_tempo(4)
+	_check(fuse in dm.hand and fuse.erase_tempo_remaining == 1, "Erase 5: still in hand after 4 tempo (%d left)" % fuse.erase_tempo_remaining)
+	_tempo(1)
+	_check(not dm.holds_card(fuse), "…and erased on the 5th")
 	# A full hand takes no Ember.
 	dm.hand.clear()
 	for i in range(dm.get_hand_cap()):

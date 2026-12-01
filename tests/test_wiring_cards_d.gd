@@ -385,7 +385,7 @@ func _t_prepare() -> void:
 	dm.hand.clear()
 	var held := Card.create_by_id("prepare")
 	dm.hand.append(held)
-	dm._process_erase_timers()
+	dm._process_erase_timers(5)
 	_check(not (held in dm.hand) and not (held in dm.discard_pile), "Prepare: Erase 1 — erased at the next tick it sits in hand")
 
 func _t_protection_from_alnitak() -> void:
@@ -876,9 +876,9 @@ func _t_savage_strike_copy() -> void:
 	var held := Card.create_by_id("savage_strike_copy")
 	dm.hand.append(held)
 	for _i in range(3):
-		dm._process_erase_timers()
+		dm._process_erase_timers(5)
 	_check(held in dm.hand, "Erase 20: still there after 15 tempo in hand")
-	dm._process_erase_timers()
+	dm._process_erase_timers(5)
 	_check(not (held in dm.hand), "Erase 20: erased after 20 tempo in hand")
 
 func _t_self_infliction() -> void:

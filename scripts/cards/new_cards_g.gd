@@ -40,7 +40,6 @@ const ANOR_CARDS := 5                    # your next 5 cards
 const ANOR_MANA_PER_BURN := 5            # designer, 2026-12-01: 1 Burn per 5 mana
 const PHOENIX_TEMPO := 25                # designer, 2026-12-01: erased in the last 25 tempo
 const ROLLING_TEMPO := 25
-const EMBER_DAMAGE := 5
 
 
 static func _alive_enemy(e) -> bool:
@@ -101,9 +100,7 @@ static func world_effects(main, card: Card, target) -> bool:
 			_sync(main.player)
 			main.add_battle_log("Rolling Flame: an Ember for every card discarded (%d tempo)." % ROLLING_TEMPO, Color(1.0, 0.6, 0.2))
 		"ember":
-			if _alive_enemy(target):
-				FireTileSprite.burst(main, target.position + Vector3(0, target.BURN_FLAME_Y, 0))
-				target.take_damage(EMBER_DAMAGE, true, DamageTypes.Type.FIRE)
+			_ember(main, card, target)
 		_:
 			return false
 	return true
@@ -300,6 +297,29 @@ static func ash_settle(main, deck, card: Card, picked: Array) -> void:
 static func _sync(p) -> void:
 	if p and is_instance_valid(p) and p.has_method("get_buff_manager") and p.get_buff_manager():
 		p.get_buff_manager().sync_flag_buffs()
+
+
+# ---- Ember ----
+
+## Ember is an Offensive card whose 5 scales with INT (designer,
+## 2026-12-01): the shared hit roll on the spell (INT) side — Circle of
+## Life's offensive Strengthen, its own crit, the Cursed cut — though the
+## card is not a spell (Silence and Attune pass it by).
+static func _ember(main, card: Card, target) -> void:
+	if not _alive_enemy(target):
+		return
+	var p = main.player
+	var st = p.get_stats()
+	var dm = p.get_debuff_manager()
+	var cut: float = dm.get_damage_reduction_percent() if dm else 0.0
+	var dmg: int = card._roll_hit_damage(card.base_damage, st, p.get_buff_manager(), true, target, false, cut)
+	FireTileSprite.burst(main, target.position + Vector3(0, target.BURN_FLAME_Y, 0))
+	target.take_damage(dmg, true, card.damage_type)
+	card.last_damage_dealt = dmg
+	if dm:
+		card._cursed_self_damage(dmg, dm.get_self_damage_percent(), st, true)
+	if not target.is_dead:
+		card.apply_on_hit_debuffs(target, st)
 
 
 # ---- Wielded Flame of Anor ----

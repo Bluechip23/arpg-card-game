@@ -229,26 +229,26 @@ func _test_lightly_dazed_fuse() -> void:
 	var dazed := Card.create_by_id("lightly_dazed")
 	_check(dazed.is_negative_card(), "Lightly Dazed is a negative card")
 	deck.add_card_to_hand(dazed)
-	deck._process_erase_timers()
+	deck._process_erase_timers(5)
 	_check(dazed.erase_tempo_remaining == 35, "ticks in hand (35)")
 	deck.discard_card_from_hand(dazed)
-	deck._process_erase_timers()
+	deck._process_erase_timers(5)
 	_check(dazed.erase_tempo_remaining == 30, "keeps ticking in the discard pile (30, got %d)" % dazed.erase_tempo_remaining)
 	deck.discard_pile.erase(dazed)
 	dazed.jail_time_remaining = 50
 	deck.jail_pile.append(dazed)
 	for _i in range(5):
-		deck._process_erase_timers()
+		deck._process_erase_timers(5)
 	_check(dazed.erase_tempo_remaining == 30, "frozen in jail (still 30)")
 	deck.jail_pile.erase(dazed)
 	dazed.jail_time_remaining = 0
 	deck.discard_pile.append(dazed)
 	for _i in range(5):
-		deck._process_erase_timers()
+		deck._process_erase_timers(5)
 	_check(dazed.erase_tempo_remaining == 5 and deck.discard_pile.has(dazed), "resumes on release (5 left)")
 	var erased: Array = []
 	deck.card_erased.connect(func(c): erased.append(c))
-	deck._process_erase_timers()
+	deck._process_erase_timers(5)
 	_check(not deck.discard_pile.has(dazed) and erased.has(dazed), "the fuse runs out in the discard pile: erased from the deck")
 	_check(not deck.holds_card(dazed), "gone from every pile")
 	_free(p)
@@ -264,9 +264,9 @@ func _test_minor_wounds_draw_pile() -> void:
 	deck.draw_pile.append(wound)  # on top
 	deck.brain_peek_depth = 2
 	for _i in range(7):
-		deck._process_erase_timers()
+		deck._process_erase_timers(5)
 	_check(wound.erase_tempo_remaining == 5 and deck.draw_pile.has(wound), "ticks in the draw pile (5 left)")
-	deck._process_erase_timers()
+	deck._process_erase_timers(5)
 	_check(not deck.draw_pile.has(wound), "erased from the draw pile")
 	_check(deck.brain_peek_depth == 1 and deck.get_brain_peeked_cards() == [under],
 		"the scried wound took its reveal; the card beneath stays revealed")
@@ -280,12 +280,12 @@ func _test_positive_erase_hand_only() -> void:
 	_check(copy != null and not copy.is_negative_card(), "the Savage Strike copy is not a negative card")
 	deck.discard_pile.append(copy)
 	deck.draw_pile.append(Card.create_by_id("prepare"))
-	deck._process_erase_timers()
+	deck._process_erase_timers(5)
 	_check(copy.erase_tempo_remaining == 20, "its fuse pauses in the discard pile (20)")
 	_check(deck.draw_pile.size() == 1 and deck.draw_pile[0].erase_tempo_remaining == 1, "Prepare's fuse pauses in the draw pile")
 	deck.discard_pile.erase(copy)
 	deck.hand.append(copy)
-	deck._process_erase_timers()
+	deck._process_erase_timers(5)
 	_check(copy.erase_tempo_remaining == 15, "and burns in the hand (15)")
 	_free(p)
 
@@ -303,6 +303,6 @@ func _test_infest_discard() -> void:
 	_check(deck.discard_card_from_hand(infest), "discarded")
 	_check(not deck.holds_card(infest), "erased, not banked in the discard pile")
 	deck._process_hatch_timers(10)
-	deck._process_erase_timers()
+	deck._process_erase_timers(5)
 	_check(not hatched[0], "it never hatches")
 	_free(p)

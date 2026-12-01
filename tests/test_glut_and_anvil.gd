@@ -417,7 +417,7 @@ func _test_skitter(stats: PlayerStats, inv, dummy) -> void:
 	# Its Erase 5 running out in the hand — a shift too.
 	dm.hand.clear()
 	dm.hand.append(Card.create_by_id("wraiths_piercer"))
-	dm._process_erase_timers()
+	dm._process_erase_timers(5)
 	_check(dm.hand.is_empty() and stats.free_move_tiles == 3, "Erase 5 running out in the hand shifts 1 (%d)" % stats.free_move_tiles)
 	inv.equipped_weapons.erase(sk)
 	stats.free_move_tiles = 0

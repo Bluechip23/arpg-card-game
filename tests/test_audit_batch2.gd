@@ -77,7 +77,7 @@ func _initialize() -> void:
 	dm.discard_pile.clear()
 	dm.discard_pile.append(discard_token)
 	dm.draw_pile.clear()
-	dm._process_erase_timers()
+	dm._process_erase_timers(5)
 	_check(hand_token.erase_tempo_remaining == 5, "hand card fuse ticked (10 -> %d)" % hand_token.erase_tempo_remaining)
 	_check(discard_token.erase_tempo_remaining == 10, "discard card fuse untouched (still %d)" % discard_token.erase_tempo_remaining)
 

@@ -192,10 +192,10 @@ func _test_patience(stats, pt, _dummy: Enemy) -> void:
 	# Its Erase fuse waits for the Glut to end.
 	var fuse0: int = ce.erase_tempo_remaining
 	main.glut_tempo_remaining = 5
-	dm._process_erase_timers()
+	dm._process_erase_timers(5)
 	_check(ce.erase_tempo_remaining == fuse0, "while Glutted the Erase fuse holds (%d)" % ce.erase_tempo_remaining)
 	main.glut_tempo_remaining = 0
-	dm._process_erase_timers()
+	dm._process_erase_timers(5)
 	_check(ce.erase_tempo_remaining == fuse0 - 5, "once the Glut ends it burns (%d -> %d)" % [fuse0, ce.erase_tempo_remaining])
 
 	# Played: 30% resistance to all damage for 5 tempo; a second copy adds 5.

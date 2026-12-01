@@ -9187,7 +9187,7 @@ func _card_player_damage(card: Card, extra_flat: int = 0) -> int:
 
 	# Stat scaling by school: INT spell pipeline for SPELL cards, STR physical
 	# (strength, enchantments, sphere, two-handing) for everything else.
-	if card.school == Card.CardSchool.SPELL:
+	if card.school == Card.CardSchool.SPELL or card.card_id == "ember":  # Ember: Offensive, yet it scales with INT
 		total = stats.get_effective_spell_damage(total)
 	else:
 		total = stats.get_effective_physical_damage(total)
