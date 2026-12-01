@@ -5,9 +5,11 @@ extends SceneTree
 ##  - "A stack is 5 tempo": Slow, Vulnerable and Weaken fall one stack per
 ##    5 tempo on their own clocks and are never burned by moves, hits or
 ##    attacks; applying more adds stacks while the clock keeps running.
-##  - Shock ticks itself only; the arc to the nearest other enemy within 2
-##    squares is kept behind Enemy.shock_arcs (off since 2026-11-22).
-##  - Cold thaws 3 stacks per cycle (Frozen at 5 unchanged).
+##  - Shock deals no damage and falls by 1 a cycle; its own tick is kept
+##    behind Enemy.shock_ticks_damage (off since 2026-11-24) and the arc to
+##    the nearest other enemy within 2 squares behind Enemy.shock_arcs.
+##  - Cold: +1 tempo on offensive actions per 10 stacks; performing one deals
+##    half the stacks and sheds 10. No freeze, no thaw.
 ##  - Disarm, Root and Curse timers add; "disarm_attacks" is 5 tempo of
 ##    Disarm per stack.
 ##  - Wear Down lasts 2 enemy attacks, refreshed by every player hit.
@@ -226,7 +228,7 @@ func _test_weaken() -> void:
 	_free_all([e, p])
 
 func _test_shock_arc() -> void:
-	print("--- Shock: ticks itself; the arc to the nearest enemy within 2 is switched off ---")
+	print("--- Shock: no damage by default; its tick and its arc are kept behind switches ---")
 	var p := _unit(Vector2i(0, 0))
 	var a := _enemy(Enemy.EnemyType.MINION, Vector2i(5, 5))
 	var near := _enemy(Enemy.EnemyType.MINION, Vector2i(6, 5))   # 1 away: the arc target
@@ -238,8 +240,14 @@ func _test_shock_arc() -> void:
 	var hp_near: int = near.current_health
 	var hp_mid: int = mid.current_health
 	var hp_far: int = far.current_health
-	# As shipped: Shock hurts only the enemy carrying it.
-	_check(not Enemy.shock_arcs, "the arc is off by default")
+	# As shipped: Shock deals no damage at all; it only falls by 1 a cycle.
+	_check(not Enemy.shock_ticks_damage and not Enemy.shock_arcs, "Shock's damage and its arc are off by default")
+	a._tick_status_durations()
+	_check(a.current_health == hp_a and near.current_health == hp_near, "a Shock tick hurts nobody")
+	_check(a.shock_stacks == 2, "…and the Shock falls by 1")
+	# The kept damage, switched back on: it hurts only the enemy carrying it.
+	Enemy.shock_ticks_damage = true
+	a.shock_stacks = 3
 	a._tick_status_durations()
 	_check(hp_a - a.current_health == 3, "the tick deals its stacks (3) to itself")
 	_check(near.current_health == hp_near and mid.current_health == hp_mid and far.current_health == hp_far,
@@ -264,20 +272,32 @@ func _test_shock_arc() -> void:
 	a._tick_status_durations()
 	_check(hp_a - a.current_health == 2 and far.current_health == hp_far, "no enemy within 2: the tick only hurts itself")
 	Enemy.shock_arcs = false
+	Enemy.shock_ticks_damage = false
 	_free_all([a, far, p])
 
 func _test_cold_thaw() -> void:
-	print("--- Cold: thaws 3 per cycle, Frozen at 5 ---")
+	print("--- Cold: +1 tempo per 10 on offensive actions; attacking deals half and sheds 10 ---")
 	var p := _unit(Vector2i(0, 0))
 	var e := _enemy(Enemy.EnemyType.MINION, Vector2i(5, 5))
-	e.apply_debuff("cold", 4)
-	_check(e.cold_stacks == 4 and not e.is_frozen, "4 Cold: not yet frozen")
+	e.apply_debuff("cold", 9)
+	_check(e.cold_stacks == 9 and not e.is_frozen, "9 Cold: stacks add, nothing freezes")
 	e._tick_status_durations()
-	_check(e.cold_stacks == 1, "one cycle thaws 3 stacks (4 -> 1)")
 	e._tick_status_durations()
-	_check(e.cold_stacks == 0 and not e.has_debuff_type("cold"), "the next cycle clears the last one")
-	e.apply_debuff("cold", 5)
-	_check(e.is_frozen and e.cold_stacks == 0 and e.frozen_tempo == 5, "5 Cold still freezes for 5 tempo")
+	_check(e.cold_stacks == 9, "the cycle no longer thaws it")
+	var attack := {"name": "attack", "tempo_cost": 3}
+	var base: int = e._effective_cost(attack)
+	e.apply_debuff("cold", 16)
+	_check(e._effective_cost(attack) == base + 2, "25 Cold: an attack costs +2 tempo")
+	_check(e._effective_cost(MOVE) == Enemy.windup_of(MOVE), "…a move costs what it did")
+	var hp: int = e.current_health
+	e._cold_offense()
+	_check(hp - e.current_health == 12 and e.cold_stacks == 15, "performing an attack: 12 damage (25 / 2), 10 shed (%d, %d left)" % [hp - e.current_health, e.cold_stacks])
+	e._cold_offense()
+	_check(hp - e.current_health == 12 + 7 and e.cold_stacks == 5, "again: 7 (15 / 2), 5 left")
+	e._cold_offense()
+	_check(hp - e.current_health == 12 + 7 + 2 and e.cold_stacks == 0 and not e.has_debuff_type("cold"), "the last 5: 2 damage and the Cold is shed")
+	_check(Enemy.is_offensive_action("attack") and Enemy.is_offensive_action("fire_bolt"), "attacks and bolts are offensive")
+	_check(not Enemy.is_offensive_action("move") and not Enemy.is_offensive_action("treant_heal"), "moving and healing are not")
 	_free_all([e, p])
 
 func _test_additive_timers() -> void:

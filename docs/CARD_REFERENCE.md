@@ -23,7 +23,7 @@ Costs are the code's raw numbers (the sheet writes mana in tens). Range is the b
 - **Communal Donation** (`communal_donation`): Sheet 'ranged for heal is infinite' agrees (range_modifier = INFINITE_RANGE).
 - **Composed Response** (`composed_response`): Minor: the reaction fires on 'on_damage_taken' (the player actually loses HP/armor), so an attack that deals no damage does not set it off.
 - **Crack of Mintaka** (`crack_of_mintaka`): If the player discards fewer cards than the distance the damage is lost but the discards still happen — description implies the enemy must be 'within that many squares' so this is consistent, just harsh.
-- **Element Pollination** (`element_pollination`): Minor wording: 'Shock freezes at 5 stacks like Cold' is implemented as a 5-tempo STUN (is_stunned), whereas Cold at 5 stacks sets is_frozen; functionally similar but a different status.
+- **Element Pollination** (`element_pollination`): Minor wording: 'Shock stuns for 5 tempo at 5 stacks' is implemented as a 5-tempo STUN (is_stunned), whereas Cold at 5 stacks sets is_frozen; functionally similar but a different status.
 - **Enchantment: Attack** (`enchantment_attack`): Minor: the +3 applies to everything that goes through the effective-damage pipeline (basic attacks, INT-scaled ticks, etc.), not only to 'cards'.
 - **Energy Ball** (`energy_ball`): description says 'Deal X damage where X = total damage done by Absorb Essence', but the code then runs X through get_effective_spell_damage so INT/spell bonuses and crits scale it above X (minor).
 - **Exacerbate Wounds** (`exacerbate_wounds`): Sheet says 'Attack, Melee' but the card is Conditional: ranged (base 5, +1 tempo) when holding a bow (deck_manager.gd:63).
@@ -664,7 +664,7 @@ Costs are the code's raw numbers (the sheet writes mana in tens). Range is the b
   - Card text: Deal 80% of remaining health in damage. Gain 1 determination, 1 attune and 1 strengthen for each 10% of your base max health done.
   - Code: _execute_self_infliction (designer, 2026-11-19): self-damage = floor(80% of health + temp HP), temp HP taking it first, the rest straight to health past armor. Stacks = floor(damage / 10% of max health): that many temp Determination (10 tempo), Strengthen (3 attacks) and Attune (3 spells) — 8 at full health, 4 at half, 16 at 200% (temp HP).
 - **Serene Center** (`serene_center`) — Legendary · 30 mana, 4 tempo · range melee · targets self · slots: deck only · not on the sheet (item kit / token)
-  - Card text: Set your health to half of your maximum plus half of any temporary health (which is consumed), and your mana to half of its maximum — whether that raises or lowers them.
+  - Card text: Set health and mana to 50% of their current maxes. (Hover: Any temporary health is used up: half of it is added to the health you are set to. Raises or lowers both.)
   - Code: execute() 'serene_center': current_health = min(max_health, max(1, floor((max_health + current_temp_health)/2))), temp health cleared, current_mana = floor(max_mana/2); raises or lowers both. Self, 30 mana, 4 tempo.
 - **Shadows** (`shadows`) — Legendary · 10 mana, 4 tempo · range melee · targets self · slots: Pocket / Wand / Swift · sheet: Utility, self
   - Card text: Go invisible for 10 tempo.
@@ -740,9 +740,9 @@ Costs are the code's raw numbers (the sheet writes mana in tens). Range is the b
   - Card text: Maintain: every heal you take is halved, and each ally is healed for half of what remains (rounded up).
   - Code: execute() branch is 'pass' (POWER card with maintain_cost 65; playing it just puts it into maintenance). While maintained, PlayerStats.heal() (line ~2070) halves every heal on the player (kept = amount - floor(amount/2)) and emits curse_of_the_living_shared with ceil(kept/2); main._on_curse_of_the_living_shared heals every other ally for that amount. 65 mana / 7 tempo.
 - **Element Pollination** (`element_pollination`) — Legendary · 60 mana, 3 tempo, maintain 60 · range melee · targets self · slots: deck only · not on the sheet (item kit / token)
-  - Card text: Maintain: your Burn also splashes nearby enemies like Shock, your Shock freezes at 5 stacks like Cold, and your Cold ticks doubling damage like Burn — on top of their normal effects.
+  - Card text: Maintain: your Burn also splashes nearby enemies, your Shock stuns for 5 tempo at 5 stacks, and your Cold ticks doubling damage — on top of their normal effects.
   - Code: execute() only prints; POWER auto-maintained (60 reserved). main._update_element_pollination sets Card.element_pollination_active each tick while maintained. enemy.gd: on each Burn tick the burn damage is also dealt to every other enemy within 2.5 tiles; when Shock reaches >=5 stacks the stacks reset and the enemy is stunned (is_stunned, stun_tempo 5); each Cold tick deals cold_damage_next (1,2,4,...) doubling like Burn.
-  - **Mismatch:** Minor wording: 'Shock freezes at 5 stacks like Cold' is implemented as a 5-tempo STUN (is_stunned), whereas Cold at 5 stacks sets is_frozen; functionally similar but a different status.
+  - **Mismatch:** Minor wording: 'Shock stuns for 5 tempo at 5 stacks' is implemented as a 5-tempo STUN (is_stunned), whereas Cold at 5 stacks sets is_frozen; functionally similar but a different status.
 - **Fountain of Health** (`fountain_of_life`) — Legendary · 30 mana, 4 tempo, maintain 30 · range melee · targets self · slots: Crown / Axe · sheet: Power, self
   - Card text: Maintain 3M: Every cycle, deal 2 damage to self and draw a card.
   - Code: Power with maintain_cost 30 (card_id kept as fountain_of_life, renamed Fountain of Health): play puts it in maintained_cards and reserves 30 mana; _execute_fountain_of_life only logs. DeckManager.process_maintained_cards each cycle reports fountain_self_damage += card.damage (2) and fountain_draws += 1; main applies stats.take_damage(2) and draw_card() once per cycle. Self, spell. Re-audit: no longer a spell (sheet).
