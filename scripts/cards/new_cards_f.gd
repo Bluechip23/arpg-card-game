@@ -21,12 +21,13 @@ extends RefCounted
 ## questions. Tests: tests/test_new_cards_f.gd.
 
 const CARD_IDS := ["generator", "energizer", "blue_lightning", "wet_metal", "shocked_attraction",
-	"polarization", "shared_current", "shock_paralysis", "overload", "shock_absorber"]
+	"polarization", "shared_current", "shock_paralysis", "overload", "shock_absorber", "speed_force"]
 
 # ---- PlayerStats metadata keys (a hero's standing effect) ----
 const BALLS := "ncf_balls"               # int: balls of lightning circling the hero
 const BALL_CLOCK := "ncf_ball_clock"     # int: tempo since they last struck
 const BALL_LEFT := "ncf_ball_left"       # int: tempo before they go out
+const GLUT_IGNORE := "ncf_glut_ignore"   # int: Speed Force — tempo the next Glut is cut by
 
 # ---- Numbers off the designer's message ----
 const GENERATOR_SHOCK_PER_TEMPO := 5     # 1 less tempo for every 5 Shock on the target
@@ -53,6 +54,7 @@ const ABSORBER_RANGE := 5                # tiles: the Shock counted, and the bal
 const BALL_DAMAGE := 5
 const BALL_TEMPO := 5
 const BALL_LIFE := 40                    # the balls last 40 tempo
+const SPEED_SHOCK_PER_GLUT := 3          # ignore 1 Glut per 3 Shock absorbed
 
 
 ## The Shock an enemy carries right now (0 for anything that is not one).
@@ -160,7 +162,7 @@ static func execute(card: Card, target, stats: PlayerStats, buff_mgr: BuffManage
 			# One roll (INT, its own crit) for every enemy the current finds;
 			# main lands it on them (world_effects).
 			card._compute_attack_damage(stats, true, buff_mgr)
-		"shocked_attraction", "polarization", "shock_paralysis", "shock_absorber":
+		"shocked_attraction", "polarization", "shock_paralysis", "shock_absorber", "speed_force":
 			pass  # these need the board: world_effects
 
 
@@ -210,6 +212,8 @@ static func world_effects(main, card: Card, target, mouse_pos: Vector3) -> bool:
 			_paralysis(main, target)
 		"shock_absorber":
 			_absorber(main)
+		"speed_force":
+			_speed_force(main, target)
 		_:
 			return false
 	return true
@@ -372,9 +376,48 @@ static func on_tempo(main, amount: int) -> void:
 static func clear_stats(stats) -> void:
 	if stats == null:
 		return
-	for k in [BALLS, BALL_CLOCK, BALL_LEFT]:
+	for k in [BALLS, BALL_CLOCK, BALL_LEFT, GLUT_IGNORE]:
 		if stats.has_meta(k):
 			stats.remove_meta(k)
+
+
+# ---- Speed Force ----
+
+## All the Shock on the enemy is absorbed; every 3 of it is 1 tempo off the
+## caster's next Glut. It waits on the caster (a badge) until a Glut comes.
+static func _speed_force(main, target) -> void:
+	if not (target is Enemy) or not is_instance_valid(target) or target.is_dead:
+		return
+	var s: int = shock_on(target)
+	if s <= 0:
+		main.add_battle_log("Speed Force: %s carries no Shock." % target.enemy_name, Color(1.0, 0.6, 0.4))
+		return
+	var p = main.player
+	LightningFX.arc(main, target.position, p.position)
+	target.shock_stacks = 0
+	target.debuff_expired.emit(target, "shock")
+	target._update_status_indicators()
+	var gained: int = s / SPEED_SHOCK_PER_GLUT
+	var st = p.get_stats()
+	if gained > 0:
+		st.set_meta(GLUT_IGNORE, int(st.get_meta(GLUT_IGNORE, 0)) + gained)
+		_sync(p)
+	main.add_battle_log("Speed Force: %d Shock absorbed — your next Glut is cut by %d tempo" % [s, int(st.get_meta(GLUT_IGNORE, 0))], Color(1.0, 1.0, 0.3))
+
+
+## main, as a card's Glut is applied: the tempo Speed Force takes off it.
+## The whole of what was absorbed goes on this one Glut ("your next Glut"),
+## used or not.
+static func spend_glut_ignore(p, glut: int) -> int:
+	if p == null or not is_instance_valid(p) or p.get_stats() == null or glut <= 0:
+		return 0
+	var st = p.get_stats()
+	var have: int = int(st.get_meta(GLUT_IGNORE, 0))
+	if have <= 0:
+		return 0
+	st.remove_meta(GLUT_IGNORE)
+	_sync(p)
+	return mini(have, glut)
 
 
 ## BuffManager.sync_flag_buffs: the badge.
@@ -386,3 +429,6 @@ static func sync_badges(bm) -> void:
 		"%d ball%s of lightning: every %d tempo each deals %d damage to a random enemy within %d tiles (%d tempo left)" % [balls,
 			"" if balls == 1 else "s", BALL_TEMPO, BALL_DAMAGE, ABSORBER_RANGE, left],
 		Color(1.0, 0.9, 0.3), left, balls)
+	var cut: int = int(st.get_meta(GLUT_IGNORE, 0)) if st != null else 0
+	bm._sync_generic("speed_force", cut > 0, "Speed Force",
+		"Your next Glut is cut by %d tempo" % cut, Color(1.0, 0.95, 0.4), -1, cut)

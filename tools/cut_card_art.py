@@ -598,6 +598,9 @@ SINGLES = {
     # The mage and his five orbs, the three soldiers they reach, to the
     # Utility window's shape.
     "shock_absorber": ("card_art_shock_absorber.webp", (0, 30, 1447, 1015)),
+    # The hooded swordsman drawing the lightning into his raised hand, to the
+    # Utility window's shape.
+    "speed_force": ("card_art_speed_force.webp", (0, 0, 1448, 985)),
     # 2026-12-01, the Burn cards, all to the Utility window's shape.
     # The goblin on fire and the one scratching his head over the detonator.
     "detonate_flames": ("card_art_detonate_flames.webp", (0, 0, 1536, 1024)),

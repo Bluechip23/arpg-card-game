@@ -420,7 +420,7 @@ const CARD_RARITIES := {
 	"generator": Rarity.RARE, "energizer": Rarity.RARE, "blue_lightning": Rarity.RARE,
 	"wet_metal": Rarity.RARE, "shocked_attraction": Rarity.RARE,
 	"polarization": Rarity.RARE, "shared_current": Rarity.RARE, "shock_paralysis": Rarity.RARE,
-	"overload": Rarity.RARE, "shock_absorber": Rarity.RARE,
+	"overload": Rarity.RARE, "shock_absorber": Rarity.RARE, "speed_force": Rarity.RARE,
 	# The Burn cards (2026-12-01), likewise.
 	"detonate_flames": Rarity.RARE, "flame_thrower": Rarity.RARE, "extinguish": Rarity.RARE,
 	"cauterize_wound": Rarity.RARE, "ash_to_riches": Rarity.RARE,
@@ -1125,7 +1125,7 @@ func get_effective_range() -> int:
 ## (designer, 2026-11-22: Splinter, Territorial Mark).
 const RANGE_SHOWN_ABSOLUTE := {"splinter": true, "territorial_mark": true,
 	"generator": true, "shocked_attraction": true,  # designer, 2026-12-01: "Ranged 3", "Range 3"
-	"polarization": true, "shared_current": true, "overload": true,
+	"polarization": true, "shared_current": true, "overload": true, "speed_force": true,
 	"extinguish": true}  # "range 3"  # "range 4", "range 7", "range 6"
 
 func get_range_display() -> String:
@@ -2712,7 +2712,7 @@ func _execute_card(target, player_stats: PlayerStats = null, deck_manager = null
 		"berserkers_tithe", "internal_sickness", "fan_of_knives", "static_sting", "feint", "cadence", "grit", "spine_release":
 			NewCardsD.execute(self, target, player_stats, deck_manager, buff_mgr, damage_reduction_pct, self_damage_percent)  # sheet batch D
 		"generator", "energizer", "blue_lightning", "wet_metal", "shocked_attraction", \
-		"polarization", "shared_current", "shock_paralysis", "overload", "shock_absorber":
+		"polarization", "shared_current", "shock_paralysis", "overload", "shock_absorber", "speed_force":
 			NewCardsF.execute(self, target, player_stats, buff_mgr, damage_reduction_pct, self_damage_percent)  # the Shock cards
 		"detonate_flames", "flame_thrower", "extinguish", "cauterize_wound", "ash_to_riches", \
 		"wielded_flame_of_anor", "phoenix_whelming", "rolling_flame", "ember":
@@ -4990,6 +4990,7 @@ const CARD_IDS: Array[String] = [
 	"shock_paralysis",
 	"overload",
 	"shock_absorber",
+	"speed_force",
 	"detonate_flames",
 	"flame_thrower",
 	"extinguish",
