@@ -743,6 +743,12 @@ func compute_play_cost(card: Card, index: int, target = null, debuff_mgr = null,
 		mana_cost -= int(card.get_meta("grounding_discount"))
 		if commit: print("[DECK] Grounding: -%d mana (Shock in range)" % int(card.get_meta("grounding_discount")))
 
+	# Energizer: 1 less mana for each Shock on the enemy it is aimed at.
+	var shock_cut: int = NewCardsF.mana_cut(card, target)
+	if shock_cut > 0:
+		mana_cost -= shock_cut
+		if commit: print("[DECK] Energizer: -%d mana (Shock on the target)" % shock_cut)
+
 	# Percent-mana cards (Wrath of the Sea): the price is a fraction of CURRENT
 	# mana — discounts don't touch it, and the actual spend is recorded on the
 	# card so its damage can read what the sea drank.
@@ -863,9 +869,14 @@ func play_card(index: int, target, player_node = null, defer_execution: bool = f
 
 	# Demonic Rage: mana costs use health instead, at the standing
 	# 10-mana-per-1-HP exchange rate (mana runs on a x10 scale; HP does not).
+	# Wielded Flame of Anor: the mana of the next cards is paid in Burn on
+	# the caster instead (never a Maintain card's). It goes before Demonic
+	# Rage, which is then neither used nor spent.
+	var anor_burn: int = NewCardsG.anor_burn_for(card, player_stats, mana_cost) if debuff_mgr else 0
+
 	var demonic_rage_active = false
 	var demonic_rage_hp_cost = maxi(1, ceili(mana_cost / 10.0)) if mana_cost > 0 else 0
-	if mana_cost > 0 and player_node and player_node.has_method("get_buff_manager"):
+	if mana_cost > 0 and anor_burn == 0 and player_node and player_node.has_method("get_buff_manager"):
 		var dr_buff_mgr = player_node.get_buff_manager()
 		if dr_buff_mgr and dr_buff_mgr.has_demonic_rage():
 			demonic_rage_active = true
@@ -874,7 +885,7 @@ func play_card(index: int, target, player_node = null, defer_execution: bool = f
 				print("[DECK] Demonic Rage: not enough health to pay %d!" % demonic_rage_hp_cost)
 				return { "played": false, "half_tempo": false }
 
-	if not demonic_rage_active:
+	if not demonic_rage_active and anor_burn == 0:
 		if player_stats and not player_stats.has_mana(mana_cost):
 			print("[DECK] Not enough mana! Need %d, have %d" % [mana_cost, int(player_stats.current_mana)])
 			return { "played": false, "half_tempo": false }
@@ -894,7 +905,10 @@ func play_card(index: int, target, player_node = null, defer_execution: bool = f
 	# back exactly (mana normally; health when Demonic Rage footed the bill).
 	var mana_paid := 0
 	var health_paid := 0
-	if player_stats and mana_cost > 0:
+	if anor_burn > 0:
+		NewCardsG.anor_pay(player_node, player_stats, debuff_mgr, anor_burn)
+		print("[DECK] Wielded Flame of Anor: paid %d Burn instead of %d mana" % [anor_burn, mana_cost])
+	elif player_stats and mana_cost > 0:
 		if demonic_rage_active:
 			# Spend health instead of mana (10 mana = 1 HP)
 			var dr_buff_mgr = player_node.get_buff_manager()
@@ -1219,19 +1233,8 @@ func process_turn() -> void:
 	discards_this_cycle = 0
 	true_discards_this_cycle = 0
 	fire_spells_this_turn = 0
-	for i in range(jail_pile.size() - 1, -1, -1):
-		var card = jail_pile[i]
-		card.jail_time_remaining -= 5
-		if card.jail_time_remaining <= 0:
-			jail_pile.remove_at(i)
-			discard_pile.append(card)
-			true_discards_this_cycle += 1
-			_emit_spent_to_discard(card)  # released, not discarded
-			print("[DECK] Released from jail: %s" % card.card_name)
-
-	# Process Erase: tick down erase timers on all cards and delete expired ones
-	_process_erase_timers()
-	# (Timed in-hand tweaks tick per tempo in tick_temp_mods, not per cycle.)
+	# (Jail clocks, Erase fuses and timed in-hand tweaks tick per tempo in
+	# tick_temp_mods, not per cycle.)
 
 	# Djinn Wishes: every wish held in hand sears its holder once per cycle.
 	if player_stats:
@@ -1262,8 +1265,12 @@ func jail_burden_card(index: int) -> bool:
 ## erase_waits_for_glut hold their Erase fuse until it is false.
 var glut_active: Callable = Callable()
 
-func _process_erase_timers() -> void:
-	## Tick down erase_tempo_remaining on cards with erase_tempo > 0.
+func _process_erase_timers(amount: int = 1) -> void:
+	## Tick down erase_tempo_remaining on cards with erase_tempo > 0, by the
+	## tempo that passed: "Erase 5" erases in 5 tempo, exactly (designer,
+	## 2026-12-01; until then fuses fell 5 at each cycle).
+	if amount <= 0:
+		return
 	## A card the player chose keeps its fuse only while it sits in the
 	## HAND — a token resting in the draw/discard piles keeps its fuse intact.
 	## A negative card (Card.is_negative_card — Lightly Dazed, Minor Wounds)
@@ -1286,7 +1293,7 @@ func _process_erase_timers() -> void:
 			# Endured Tolerance's fuse waits for the Glut to end.
 			if card.erase_waits_for_glut and glut_active.is_valid() and glut_active.call():
 				continue
-			card.erase_tempo_remaining -= 5
+			card.erase_tempo_remaining -= amount
 			if card.erase_tempo_remaining > 0:
 				continue
 			# A scried card burning away off the top of the draw pile takes
@@ -1306,7 +1313,25 @@ func _process_erase_timers() -> void:
 
 ## Timed in-hand tweaks (Ancestral Aid, Clean Exchange, Keep Them Guessing)
 ## run out after their exact tempo: main ticks this on every tempo step.
+## Jail N is N tempo, to the tempo (designer, 2026-12-01; until then the
+## clocks fell 5 at each cycle). A released card goes to the discard pile.
+func _process_jail_timers(amount: int = 1) -> void:
+	if amount <= 0:
+		return
+	for i in range(jail_pile.size() - 1, -1, -1):
+		var card = jail_pile[i]
+		card.jail_time_remaining -= amount
+		if card.jail_time_remaining <= 0:
+			card.jail_time_remaining = 0
+			jail_pile.remove_at(i)
+			discard_pile.append(card)
+			true_discards_this_cycle += 1
+			_emit_spent_to_discard(card)  # released, not discarded
+			print("[DECK] Released from jail: %s" % card.card_name)
+
 func tick_temp_mods(amount: int) -> void:
+	_process_jail_timers(amount)
+	_process_erase_timers(amount)  # Erase N is N tempo, to the tempo (designer, 2026-12-01)
 	_process_temp_mods(amount)
 	_process_hatch_timers(amount)
 	NewCardsD.tick_tithe(self, amount)  # Berserker's Tithe: its 40-tempo clock, in every pile

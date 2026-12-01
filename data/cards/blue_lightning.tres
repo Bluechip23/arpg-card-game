@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="Card" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+card_id = "blue_lightning"
+card_name = "Blue Lightning"
+description = "Deal 12 damage. Apply 5 Shock and 5 Burn."
+card_type_name = "Spell"
+mana_cost = 60
+damage = 12
+tempo_cost = 3
+resolve_tick = 3
+base_damage = 12
+is_ranged = true
+damage_type = 2
+school = 1
+keywords = ["offensive", "spell", "ranged", "enemy"]
+element = "yellow"

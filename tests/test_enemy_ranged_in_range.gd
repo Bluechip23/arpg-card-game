@@ -4,7 +4,7 @@ extends SceneTree
 ## perform the ranged attack if they are in range." Checked in a booted
 ## main.tscn (the dojo):
 ##  - the Crypt Crawler throws its Web from range at unwebbed prey (and walks
-##    in to bite once they hold the Paralysis card);
+##    in to bite once they hold the Webbed card);
 ##  - the Spirit Collector casts Collect Soul from range when none of his
 ##    souls is held (and walks in to swing once one is);
 ##  - a ranged enemy's walk stops where its attack can reach, and does not
@@ -127,7 +127,7 @@ func _test_crawler() -> void:
 	_check(str(c.chosen_action.get("name", "")) == "web", "3 squares off, unwebbed prey: it throws the web (chose %s)" % c.chosen_action.get("name", ""))
 	c._execute_action("web", main.player)
 	var webbed: bool = c._hand_has_card_id(main.player, "paralysis")
-	_check(webbed, "the web lands from 3 squares: Paralysis in the hand")
+	_check(webbed, "the web lands from 3 squares: Webbed in the hand")
 	c.chosen_action = {}
 	c._choose_action(main.player)
 	_check(str(c.chosen_action.get("name", "")) == "move", "prey already webbed: it walks in to bite")

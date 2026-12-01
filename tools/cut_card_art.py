@@ -577,6 +577,45 @@ SINGLES = {
     "sprinkle_bomb": ("card_art_sprinkle_bomb.webp", (0, 120, 1448, 1008)),
     # The hooded knives in the smoke behind the orc.
     "smoke_bomb": ("card_art_smoke_bomb.webp", (0, 0, 1536, 790)),
+    # 2026-12-01, the Shock cards. A tall painting: the band with her glare,
+    # the generator on her back, the orc and the skeleton either side.
+    "generator": ("card_art_generator.webp", (0, 150, 1122, 740)),
+    # The wizard's snarl, the AA cannon and the bolt into the orc.
+    "energizer": ("card_art_energizer.webp", (0, 40, 1448, 802)),
+    # The blue bolt down the burning tree.
+    "blue_lightning": ("card_art_blue_lightning.webp", (0, 60, 1536, 868)),
+    # The caster's reach, the bolt through the wet pole and the goblin it finds.
+    "wet_metal": ("card_art_wet_metal.webp", (0, 210, 1448, 972)),
+    # The orc's dropped jaw over his cup and the lady in the doorway, to the
+    # Utility window's shape.
+    "shocked_attraction": ("card_art_shocked_attraction.webp", (0, 0, 1448, 985)),
+    # The bolt's strike and the four it jumps to, their faces kept.
+    "shared_current": ("card_art_shared_current.webp", (0, 40, 1448, 802)),
+    # The orc held fast, head to bound wrists, to the Utility window's shape.
+    "shock_paralysis": ("card_art_shock_paralysis.webp", (0, 40, 1199, 856)),
+    # A tall painting: her grin on the cable and the tower it runs from.
+    "overload": ("card_art_overload.webp", (0, 90, 1122, 680)),
+    # The mage and his five orbs, the three soldiers they reach, to the
+    # Utility window's shape.
+    "shock_absorber": ("card_art_shock_absorber.webp", (0, 30, 1447, 1015)),
+    # 2026-12-01, the Burn cards, all to the Utility window's shape.
+    # The goblin on fire and the one scratching his head over the detonator.
+    "detonate_flames": ("card_art_detonate_flames.webp", (0, 0, 1536, 1024)),
+    # Her grin, the "need a light?" and the flame from the barrel.
+    "flame_thrower": ("card_art_flame_thrower.webp", (0, 0, 1536, 1024)),
+    # The bucket tipped from the ledge over the burning troll.
+    "extinguish": ("card_art_extinguish.webp", (0, 0, 1448, 985)),
+    # The knight's grimace, the OUCH brand and the orc's howl.
+    "cauterize_wound": ("card_art_cauterize_wound.webp", (0, 0, 1536, 1024)),
+    # A wide painting: the gambler and his arc of burning cards, the ruin
+    # and the market either side of him.
+    "ash_to_riches": ("card_art_ash_to_riches.webp", (145, 0, 1528, 941)),
+    # The wizard afloat in his sphere of fire, the orcs below.
+    "wielded_flame_of_anor": ("card_art_wielded_flame_of_anor.webp", (0, 0, 1536, 1024)),
+    # A tall painting: the masked eyes and the phoenix's head over his shoulder.
+    "phoenix_whelming": ("card_art_phoenix_whelming.webp", (0, 90, 1122, 853)),
+    # The burning ball rolling down the snow.
+    "rolling_flame": ("card_art_rolling_flame.webp", (0, 60, 1448, 1045)),
 }
 
 # card_id -> (source, box): a single object to be seen whole (a gem, a
@@ -637,6 +676,10 @@ LETTERBOXED = {
     "m_for_mini": ("card_art_m_for_mini.webp", (0, 0, 1672, 941), 1.47),
     # The iron Shift key, seen whole.
     "shift": ("card_art_shift.webp", (0, 0, 1774, 887), 1.47),
+    # 2026-12-01: the two thrown apart, seen whole (they fill the painting's
+    # edges). The source is the designer's painting with its + and - signs
+    # painted out, as asked (tools/clean_polarization_art.py).
+    "polarization": ("card_art_polarization.webp", (0, 0, 1672, 941), 1.47),
 }
 
 

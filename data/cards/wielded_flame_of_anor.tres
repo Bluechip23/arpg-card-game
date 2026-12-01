@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Card" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+card_id = "wielded_flame_of_anor"
+card_name = "Wielded Flame of Anor"
+description = "The mana cost of your next 5 cards is paid in Burn on yourself instead: 1 Burn per 5 mana. Does not work with Maintain cards."
+card_type = 2
+card_type_name = "Utility"
+mana_cost = 10
+tempo_cost = 1
+target_types = ["self"]
+keywords = ["utility", "self"]
+element = "red"

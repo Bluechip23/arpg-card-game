@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="Card" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+card_id = "energizer"
+card_name = "Energizer"
+description = "Deal 2 damage twice, applying 5 Shock with each hit. Costs 1 less mana for each Shock on the target."
+card_type_name = "Spell"
+mana_cost = 50
+damage = 2
+tempo_cost = 5
+resolve_tick = 3
+base_damage = 2
+is_ranged = true
+damage_type = 2
+school = 1
+keywords = ["offensive", "spell", "ranged", "enemy"]
+element = "yellow"

@@ -168,7 +168,7 @@ const INFO := {
 	},
 	"CRYPT_CRAWLER": {
 		"crawler_bite": {"text": "Melee: {a} damage. After 3 bites in a row it webs you."},
-		"web": {"text": "Up to 4 squares (or after 3 bites in a row): puts a Paralysis card in your hand — you cannot move until you play it. It is aimed at your square as it winds up: step off it and the web is strung on the floor there instead, catching whoever walks in (up to 3 floor webs).",
+		"web": {"text": "Up to 4 squares (or after 3 bites in a row): puts a Webbed card in your hand — you cannot move until you play it. It is aimed at your square as it winds up: step off it and the web is strung on the floor there instead, catching whoever walks in (up to 3 floor webs).",
 				"cards": ["paralysis"]},
 	},
 	"SCREECHER": {

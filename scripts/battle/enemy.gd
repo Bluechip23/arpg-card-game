@@ -1303,7 +1303,7 @@ static func get_all_enemy_data() -> Array:
 		EnemyType.BONE_DRAGON: "Fought as a boss in the Boneyard, where every standing gravestone regenerates it 1 health a cycle (Gravebound — break the stones, and kill the diggers who repair them). Resists 45% physical / 45% fire.\nBite (5 tempo): 12 damage.\nBreath Swarm (6 tempo): 12 damage down a 6-tile line; a Swarm hatches beside everyone it hits.\nMove (5 tempo): 5 spaces.",
 		EnemyType.SPIRIT_COLLECTOR: "Strengthen it gains adds to every Strike and Collect Soul and never fades.\nStrike (3 tempo): 8 damage.\nCollect Soul (8 tempo, range 4 while you hold fewer than 2 of his souls; otherwise beside you): 8 damage; adds a 'Release Soul' card to your hand. While it is in your hand you are Drained (10 mana a cycle) and it saps 1 damage per tempo (charged 5 at each cycle). Play it (15 mana, 2 tempo) to be rid of it — but releasing the soul gives every living Spirit Collector 5 Strengthen.",
 		EnemyType.GRAVE_TITAN: "30 armor.\nSmash (8 tempo): 15 damage in front.\nBoulder Roll (range 3, 5 tempo): rolls the boulder for 15 damage.\nMove (8 tempo): 4 spaces.",
-		EnemyType.CRYPT_CRAWLER: "After 3 consecutive attacks it webs you; it also throws its web from up to 4 squares away.\nBite (3 tempo): 6 damage.\nWeb (3 tempo, range 4): adds a 'Paralysis' card to your hand — you cannot move until it is played (10 mana, 5 tempo; other actions are fine), then it is erased. The web is aimed at your square as it winds up: step off it and the web is strung on the floor there instead, catching whoever walks into it (up to 3 floor webs a crawler; they go when it dies).\nMove (4 tempo): 3 spaces.",
+		EnemyType.CRYPT_CRAWLER: "After 3 consecutive attacks it webs you; it also throws its web from up to 4 squares away.\nBite (3 tempo): 6 damage.\nWeb (3 tempo, range 4): adds a 'Webbed' card to your hand — you cannot move until it is played (10 mana, 5 tempo; other actions are fine), then it is erased. The web is aimed at your square as it winds up: step off it and the web is strung on the floor there instead, catching whoever walks into it (up to 3 floor webs a crawler; they go when it dies).\nMove (4 tempo): 3 spaces.",
 		EnemyType.SCREECHER: "Invisible until it strikes: you cannot attack it directly (poison, burn and area damage still land).\nScreech (5 tempo): 5 damage; it is seen for 3 tempo after.\nScuttle: 4 spaces / 2 tempo while unseen, 2 spaces / 5 tempo while seen.",
 		EnemyType.CONSUMED: "Attack (5 tempo): 8 damage.\nMove (3 tempo): 5 spaces.\nOn death: explodes for 8 damage to everything nearby.",
 		# --- Mountains ---
@@ -4333,7 +4333,7 @@ func _choose_crawler_action(distance: int, target: Node3D = null) -> void:
 		chosen_action = _get_action("move")
 
 ## Whether a thrown web would do anything: the prey keeps a hand and holds no
-## Paralysis yet (a second card would only stack the same lock).
+## Webbed card yet (a second card would only stack the same lock).
 func _crawler_can_web(target: Node3D) -> bool:
 	return target != null and is_instance_valid(target) and target.has_method("get_deck_manager") \
 			and not _hand_has_card_id(target, "paralysis")
@@ -4348,7 +4348,7 @@ func _try_crawler_bite(target_node: Node3D) -> bool:
 	return true
 
 func _try_crawler_web(target_node: Node3D) -> bool:
-	## Webs the target: a Paralysis card lands in their hand — they cannot
+	## Webs the target: a Webbed card lands in their hand — they cannot
 	## move until it is played (other actions are fine), then it is erased.
 	## Aimed when the wind-up began (designer, 2026-11-07): thrown at that
 	## square even if the prey has walked off, and then it is strung on the
@@ -4377,17 +4377,17 @@ func _try_crawler_web(target_node: Node3D) -> bool:
 	turn_completed.emit()
 	return true
 
-## A Paralysis card into the unit's hand, and the web strung about its feet.
+## A Webbed card into the unit's hand, and the web strung about its feet.
 func _web_unit(unit: Node3D) -> void:
 	if unit.has_method("get_deck_manager"):
 		var deck = unit.get_deck_manager()
 		if deck:
 			deck.add_card_to_hand(Card.create_by_id("paralysis"))
-			print("[%s] Webs its prey — Paralysis added to the hand!" % enemy_name)
+			print("[%s] Webs its prey — Webbed added to the hand!" % enemy_name)
 	_web_art_at(unit)
 
 ## Webs a crawler has strung on the floor (its prey had walked off). Whoever
-## of its foes stands in one is caught by it — Paralysis, as a hit would —
+## of its foes stands in one is caught by it — Webbed, as a hit would —
 ## and that web is spent; the webs go when the crawler dies. At most
 ## CRAWLER_FLOOR_WEBS a crawler: a new one takes the oldest's place.
 ## TODO(sheet): the designer gave no rule for what a floor web does or how
@@ -4442,7 +4442,7 @@ func _check_floor_webs() -> void:
 
 ## The corpse on its back rises and throws a ball of web (the designer's
 ## board, 2026-11-06); where it lands the web is strung about its victim's
-## feet, and stays while they hold the Paralysis card. The tick clock waits
+## feet, and stays while they hold the Webbed card. The tick clock waits
 ## for the ball to land.
 func _web_art_at(target_node: Node3D) -> void:
 	if _enemy_figure == null or not _enemy_figure.has_method("throw_projectile") or not is_instance_valid(target_node):

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Card" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+card_id = "phoenix_whelming"
+card_name = "Phoenix Whelming"
+description = "Every card of yours erased in the last 25 tempo returns, shuffled into your draw pile."
+card_type = 2
+card_type_name = "Utility"
+mana_cost = 180
+tempo_cost = 0
+target_types = ["self"]
+keywords = ["utility", "self"]
+element = "red"

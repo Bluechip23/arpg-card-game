@@ -596,8 +596,8 @@ Costs are the code's raw numbers (the sheet writes mana in tens). Range is the b
 - **Out of Guesses** (`out_of_guesses`) — Mythic · 15 mana, 3 tempo · range melee · targets self · slots: deck only · not on the sheet (item kit / token)
   - Card text: Discard your whole hand, then draw that many cards.
   - Code: execute() -> _execute_out_of_guesses (card.gd:2633): discards every other card in hand via discard_card_from_hand, then draw_card() that many times. Self, melee.
-- **Paralysis** (`paralysis`) — Basic · 10 mana, 5 tempo · range melee · targets self · slots: deck only · not on the sheet (item kit / token)
-  - Card text: Webbed! You cannot move while this is in your hand. Play (10 mana, 5 tempo) to tear the webbing free.
+- **Webbed** (`paralysis`; named Paralysis until 2026-12-01) — Basic · 10 mana, 5 tempo · range melee · targets self · slots: deck only · not on the sheet (item kit / token)
+  - Card text: You cannot move while this is in your hand. Play (10 mana, 5 tempo) to tear the webbing free.
   - Code: Curse card added to hand by the Crypt Crawler (enemy.gd ~3488). Player._is_webbed() refuses movement while any 'paralysis' card is in hand. Playing it: execute() branch 'pass'; erase_on_play = true removes it from the deck. linger = true lets it exceed the hand cap. 10 mana / 5 tempo (the sheet's price).
 - **Patience** (`patience`) — Common · 20 mana, 3 tempo · range melee · targets self · slots: Spear · sheet: Utility, self
   - Card text: In 15 tempo, draw 3 cards.
@@ -856,7 +856,7 @@ Costs are the code's raw numbers (the sheet writes mana in tens). Range is the b
 
 - **Lightly Dazed** (`lightly_dazed`) — Common · 0 mana, 0 tempo · range — · targets self · slots: deck only · sheet: Unplayable
   - Card text: Linger. Erase 40.
-  - Code: UNPLAYABLE (play_card refuses it); linger=true lets it exceed the hand cap; erase_tempo=40 ticks down 5 per cycle in the hand, draw and discard piles and freezes in jail (negative card: Card.is_negative_card, DeckManager._process_erase_timers) and the card is permanently removed at 0. Added to the player's hand by an enemy attack (enemy.gd:4009). No execute branch (never executes).
+  - Code: UNPLAYABLE (play_card refuses it); linger=true lets it exceed the hand cap; erase_tempo=40 ticks down per tempo (since 2026-12-01; it fell 5 per cycle before) in the hand, draw and discard piles and freezes in jail (negative card: Card.is_negative_card, DeckManager._process_erase_timers) and the card is permanently removed at 0. Added to the player's hand by an enemy attack (enemy.gd:4009). No execute branch (never executes).
 - **Minor Wounds** (`minor_wounds`) — Common · 0 mana, 0 tempo · range — · targets — · slots: deck only · sheet: Unplayable
   - Card text: On draw, deal 2 damage to self. Erase 40.
   - Code: Unplayable status card. has_on_draw 'deal_2_self': main._on_card_on_draw_triggered (main.gd:14342) calls stats.take_damage(2) (armor applies) on draw. erase_tempo 40: DeckManager ticks erase_tempo_remaining -5 per cycle in the hand, draw and discard piles, frozen in jail (negative card: Card.is_negative_card, DeckManager._process_erase_timers) and erases it at 0. Created 2 at a time by Reckless Strike (main.gd:8741).

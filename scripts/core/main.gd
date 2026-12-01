@@ -978,6 +978,7 @@ func _process(delta: float) -> void:
 	_update_card_closeup()
 	_update_hand_hover()
 	_update_battlefield_enemy_hover()
+	_update_shock_aim()
 	_update_status_icon_hover()
 	_update_loot_menu_presence()
 	_update_self_target_hover()
@@ -1398,6 +1399,34 @@ func _card_roll_favours_player(card: Card, e) -> bool:
 		var hit: bool = card.rng_selected_index == 0
 		return hit != card.chance_is_downside
 	return true
+
+## A selected card whose numbers read its target's Shock (Overload, Generator,
+## Energizer) shows them on its face for the enemy under the cursor, and goes
+## back to its printed numbers when the cursor leaves or the card is put down.
+var _shock_aim_sig: Array = []
+var _shock_aim_ui = null
+
+func _update_shock_aim() -> void:
+	var card: Card = null
+	if deck_manager and selected_card_index >= 0 and selected_card_index < deck_manager.hand.size():
+		card = deck_manager.hand[selected_card_index]
+	if not NewCardsF.reads_target(card):
+		card = null
+	var e = null
+	if card and _prev_battlefield_hover and is_instance_valid(_prev_battlefield_hover) \
+			and not _prev_battlefield_hover.is_dead and not _is_ui_window_open():
+		e = _prev_battlefield_hover
+	var ui = _hand_ui_for_card(card) if card else null
+	var sig: Array = [card, e, NewCardsF.shock_on(e), ui]
+	if sig == _shock_aim_sig:
+		return
+	_shock_aim_sig = sig
+	NewCardsF.aim_target = e
+	if _shock_aim_ui != null and is_instance_valid(_shock_aim_ui) and _shock_aim_ui != ui:
+		_shock_aim_ui.set_aim_delta(0, 0)
+	_shock_aim_ui = ui
+	if ui:
+		ui.set_aim_delta(NewCardsF.mana_cut(card, e), NewCardsF.tempo_delta(card, e))
 
 func _update_battlefield_enemy_hover() -> void:
 	## Check if mouse is hovering over a battlefield enemy and highlight its panel entry.
@@ -5934,6 +5963,8 @@ func _on_tempo_advanced(global_total: int, amount: int) -> void:
 			tdm.tick_temp_mods(amount)
 	_update_smoke_zones(amount)
 	NewCardsE.on_tempo(self, amount)  # batch E clocks: the Ward, fog, crates, lions
+	NewCardsF.on_tempo(self, amount)  # Shock Absorber's balls of lightning
+	NewCardsG.on_tempo(self, amount)  # Rolling Flame's 25 tempo
 	# Bone-arrow skeletons sprint at whatever their quiver's kill left behind.
 	_update_skeletons(amount)
 	# Spirit bows stalk and shoot; budded turrets just shoot.
@@ -6434,6 +6465,8 @@ func _on_all_enemies_defeated() -> void:
 	_clear_penguin()
 	_clear_wolves()
 	_clear_specters()
+	for sz in _smoke_zones:
+		_free_smoke_nodes(sz)
 	_smoke_zones.clear()
 	NewCardsE.on_battle_end(self)  # The Ledger closes, the fog lifts
 	# Bone-arrow skeletons and Draupnir duplicates deliberately survive the
@@ -7619,6 +7652,7 @@ func _on_non_play_discard(_card: Card) -> void:
 #endregion
 #region DISCARD & DRAW HANDLERS
 func _on_card_discarded(card: Card) -> void:
+	NewCardsG.on_card_discarded(self, card)  # Rolling Flame: an Ember for every card that reaches the discard pile
 	# Sphere grid passive triggers for discard
 	progression_triggers._trigger_sphere_passives("on_discard", {"card": card})
 	# (Skill-tree discard passives and the "if discarded" card effects listen
@@ -9094,6 +9128,8 @@ func calculate_damage_preview_split(card: Card, target_enemy: Enemy) -> Dictiona
 	# Premeditated: the first card at an enemy Premeditated exposed carries
 	# its +15 onto the hit (Card._execute_card moves it onto the next hit).
 	total_damage += target_enemy.premeditated_card_bonus
+	if card.card_id == "overload":
+		total_damage += NewCardsF.overload_bonus(target_enemy)  # +3 per 5 Shock on it
 
 	# Enemy side, exactly as take_damage will run it: resistances, lowered
 	# defense, Eat / Solemn Independence, Brace, the pending Premeditated
@@ -9151,7 +9187,7 @@ func _card_player_damage(card: Card, extra_flat: int = 0) -> int:
 
 	# Stat scaling by school: INT spell pipeline for SPELL cards, STR physical
 	# (strength, enchantments, sphere, two-handing) for everything else.
-	if card.school == Card.CardSchool.SPELL:
+	if card.school == Card.CardSchool.SPELL or card.card_id == "ember":  # Ember: Offensive, yet it scales with INT
 		total = stats.get_effective_spell_damage(total)
 	else:
 		total = stats.get_effective_physical_damage(total)
@@ -9200,7 +9236,7 @@ func get_card_vacuum_values(card: Card) -> Dictionary:
 
 	# Damage.
 	if card.card_type == Card.CardType.ATTACK and card.base_damage > 0:
-		out["damage"] = _card_player_damage(card)
+		out["damage"] = _card_player_damage(card) + NewCardsF.aim_damage_bonus(card)  # Overload: the aimed enemy's Shock
 		out["damage_base"] = card.base_damage
 
 	# Block — mirrors PlayerStats.add_armor without applying it, including
@@ -9310,6 +9346,12 @@ func play_selected_card(target) -> void:
 			tempo_cost += debuff_mgr.get_offensive_tempo_increase()  # Cold: +1 tempo per 10 stacks
 	# Back Pedal: its Steady action costs 2 less tempo as a ranged offensive card.
 	tempo_cost = maxi(0, tempo_cost - NewCardsC.back_pedal_tempo_cut(player, card))
+	# The Shock on the enemy aimed at: Generator costs 1 less tempo for every
+	# 5 of it, Overload 1 more (after it lands: its resolve tick stays).
+	var shock_tempo: int = maxi(-tempo_cost, NewCardsF.tempo_delta(card, target))
+	if shock_tempo != 0:
+		tempo_cost += shock_tempo
+		add_battle_log("%s: %+d tempo (Shock on the target)" % [card.card_name, shock_tempo], Color(1.0, 1.0, 0.3))
 	resolve_tick = mini(resolve_tick, tempo_cost)
 
 	# Tighten String: +3 tempo, +6 damage, +6 range, Keen (+20% crit, one roll)
@@ -12104,7 +12146,15 @@ func _update_smoke_zones(amount: int) -> void:
 					bm.apply_buff(Buff.create_invisible(2, "Smoke Bomb"))
 		if zone["tempo"] > 0:
 			survivors.append(zone)
+		else:
+			_free_smoke_nodes(zone)
 	_smoke_zones = survivors
+
+## A cloud that has a picture on the ground (Extinguish) takes it with it.
+func _free_smoke_nodes(zone: Dictionary) -> void:
+	for n in zone.get("nodes", []):
+		if is_instance_valid(n):
+			n.queue_free()
 
 ## Return Cut: armor just ate an entire enemy hit.
 func _on_attack_fully_blocked() -> void:
@@ -12721,7 +12771,8 @@ func _is_target_in_card_range(card: Card, target) -> bool:
 	var flat_dist := Vector3(diff.x, 0, diff.z).length()
 	var distance_tiles := flat_dist / grid_manager.grid_size
 	if card.is_ranged:
-		return distance_tiles <= _ranged_card_max_range(card) + 0.5  # Small tolerance
+		# (Shocked Attraction reaches further the more Shock the enemy carries.)
+		return distance_tiles <= _ranged_card_max_range(card) + NewCardsF.range_bonus(card, target) + 0.5  # Small tolerance
 	else:
 		# Melee: must be adjacent (within ~1.5 tiles), Reach adds 1 square.
 		# Dragon Skull's "+1 range on ANY offensive card" extends melee reach too
@@ -12947,6 +12998,12 @@ func _apply_card_world_effects_inner(card: Card, target) -> void:
 
 	# New sheet cards, batch E (scripts/cards/new_cards_e.gd).
 	if NewCardsE.world_effects(self, card, target, mouse_pos):
+		return
+	# The Shock cards (scripts/cards/new_cards_f.gd): Shocked Attraction's blink.
+	if NewCardsF.world_effects(self, card, target, mouse_pos):
+		return
+	# The Burn cards (scripts/cards/new_cards_g.gd).
+	if NewCardsG.world_effects(self, card, target):
 		return
 
 	# Slotted-item riders that need the world (ranged pass 1).
@@ -14480,7 +14537,12 @@ func _input(event: InputEvent) -> void:
 			if pick_enemy and pick_enemy in _pending_enemy_pick.get("allowed", []):
 				var pick := _pending_enemy_pick
 				_pending_enemy_pick = {}
-				_life_swap_strike(pick_enemy, int(pick["damage"]))
+				if pick.has("on_pick"):
+					pick["on_pick"].call(pick_enemy)  # a card with its own use for the choice (Flame Thrower)
+				else:
+					_life_swap_strike(pick_enemy, int(pick["damage"]))
+			elif _pending_enemy_pick.has("hint"):
+				add_battle_log(str(_pending_enemy_pick["hint"]), Color(1.0, 0.6, 0.3))
 			else:
 				add_battle_log("%s: pick one of the enemies in melee range." % str(_pending_enemy_pick.get("what", "")), Color(1.0, 0.6, 0.3))
 			return
@@ -14543,7 +14605,7 @@ func _input(event: InputEvent) -> void:
 						var range_type := "ranged" if card.is_ranged else "melee"
 						var dist := _get_distance_to_target(enemy)
 						if card.is_ranged:
-							var max_r := _ranged_card_max_range(card)  # the reach the check used
+							var max_r := _ranged_card_max_range(card) + NewCardsF.range_bonus(card, enemy)  # the reach the check used
 							add_battle_log("Out of range! %s is %d tiles away (max range: %d)" % [enemy.enemy_name, dist, max_r], Color(1.0, 0.4, 0.4))
 						else:
 							add_battle_log("Out of melee range! %s is %d tiles away (need adjacent)" % [enemy.enemy_name, dist], Color(1.0, 0.4, 0.4))
@@ -14567,6 +14629,8 @@ func _input(event: InputEvent) -> void:
 						# Resolves on a hero's stats; a summon pick used to land on
 						# the caster instead. Refuse it, nothing spent.
 						add_battle_log("%s must target a hero, not a summon." % card.card_name, Color(1.0, 0.6, 0.4))
+					elif card.card_id == "cauterize_wound" and tgt != player and not _is_target_in_card_range(card, tgt):
+						add_battle_log("Out of melee range! %s is too far for Cauterize Wound." % tgt.name, Color(1.0, 0.4, 0.4))
 					elif tgt != player and card.is_ranged and not _is_target_in_card_range(card, tgt):
 						add_battle_log("Out of range! %s is too far (max range: %d)" % [tgt.name, card.get_effective_range()], Color(1.0, 0.4, 0.4))
 					elif card.card_id == "friendship":
@@ -16703,6 +16767,7 @@ func _on_card_erased(card: Card) -> void:
 ## tiles of movement are free (the Shadow Cowl's shift). `dm` says whose
 ## deck the card left (co-op: the shift goes to that hero).
 func _on_erase_counted(_card: Card, dm) -> void:
+	NewCardsG.note_erased(self, dm, _card)  # Phoenix Whelming remembers what was erased, and when
 	var who = _p2_player if (dm != null and dm == _p2_deck_manager and _p2_player) else (_p1_player if _p1_player else player)
 	if who == null or who.get_inventory() == null or who.get_stats() == null:
 		return

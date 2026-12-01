@@ -691,6 +691,7 @@ func setup(card: Card, index: int, debuff_mgr: DebuffManager = null, dex_proc_ac
 		if is_dex_proc:
 			_pending_tempo_col = Color(1.0, 0.35, 0.35)
 	_refresh_cost_badges()
+	_aim_base = {"mana": display_mana, "tempo": display_tempo, "mana_col": _pending_mana_col, "tempo_col": _pending_tempo_col}
 
 	_is_hexed = is_hexed
 	_is_locked = is_locked
@@ -900,6 +901,34 @@ func _ensure_to_logo() -> void:
 	type_hbox.add_child(holder)
 	type_hbox.move_child(holder, 1)
 
+
+## The face of a card whose price reads the enemy it is aimed at (the Shock
+## cards: NewCardsF.reads_target): `mana_off` less mana and `tempo_delta`
+## tempo on top of what the face showed, in Shock's yellow, with the tempo
+## dots redrawn and the description's numbers read again. (0, 0) puts the
+## printed face back.
+const AIM_COL := Color(1.0, 0.92, 0.35)
+var _aim_base: Dictionary = {}
+
+func set_aim_delta(mana_off: int, tempo_delta: int) -> void:
+	if _card == null or _aim_base.is_empty():
+		return
+	var mana: int = maxi(0, int(_aim_base["mana"]) - mana_off)
+	var tempo: int = maxi(0, int(_aim_base["tempo"]) + tempo_delta)
+	_pending_mana = str(mana)
+	_pending_tempo = str(tempo)
+	_pending_mana_col = AIM_COL if mana != int(_aim_base["mana"]) else _aim_base["mana_col"]
+	_pending_tempo_col = AIM_COL if tempo != int(_aim_base["tempo"]) else _aim_base["tempo_col"]
+	_refresh_cost_badges()
+	# The old row goes at once: left to queue_free it would keep its name
+	# for the frame and the new row could not be found again.
+	var host = get_node_or_null("Panel")
+	var old = host.get_node_or_null("TempoBarContainer") if host else null
+	if old:
+		host.remove_child(old)
+		old.queue_free()
+	_build_tempo_bars(_card, tempo, mini(_card.resolve_tick, tempo))
+	_update_description()
 
 func _refresh_cost_badges() -> void:
 	if _mana_num:
