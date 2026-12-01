@@ -27,6 +27,14 @@ This distinction is critical and must guide every design and implementation deci
 3. **Meaningful Builds** - Sphere grid, equipment, and deck choices define a unique character build
 4. **World Continuity** - Waypoints, quests, NPCs, and town vendors persist across the entire game
 
+### There are no "fights"
+
+The designer has said this many times (again on 2026-12-01): **the game has no fights, battles, combats or encounters.** The world is one continuous place on one clock, tempo. So:
+
+- Never write "fight", "battle", "combat" or "encounter" in card text, tooltips, logs, docs or replies, and never describe an effect as lasting "the rest of the fight" or ending "when the fight ends".
+- A lasting effect has a duration in **tempo** (or a Maintain, or "until X happens"). If the designer gives none, ask for one or flag it — do not tie it to enemies being defeated.
+- Do not hang new behaviour on `_on_all_enemies_defeated` / `on_battle_end`-style hooks. Older code and names that still say "battle" are legacy, not a model.
+
 When adding new features or mechanics, always ask: "Does this support a persistent, story-driven RPG experience?" If a mechanic feels like it belongs in a roguelike (temporary buffs that reset between runs, random reward pools, death-and-restart loops), rethink the approach.
 
 ## Open Design Notes

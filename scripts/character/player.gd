@@ -409,10 +409,10 @@ func move_to_grid(target_pos: Vector3, spaces: int) -> bool:
 		print("[PLAYER] Cannot move - stunned or rooted!")
 		return false
 
-	# Paralysis (Crypt Crawler web): cannot move while the card sits in hand —
+	# Webbed (Crypt Crawler web; id `paralysis`): cannot move while the card sits in hand —
 	# every other action is fine; playing it tears the webbing free.
 	if _is_webbed():
-		print("[PLAYER] Webbed! Cannot move until Paralysis is played.")
+		print("[PLAYER] Webbed! Cannot move until the Webbed card is played.")
 		return false
 
 	# Slowed no longer trims spaces — it taxes tempo per tile instead (see
@@ -457,7 +457,7 @@ func move_to_grid(target_pos: Vector3, spaces: int) -> bool:
 	return false
 
 func _is_webbed() -> bool:
-	## Paralysis card in hand: movement is refused until it is played.
+	## Webbed card in hand: movement is refused until it is played.
 	if deck_manager_ref:
 		for held in deck_manager_ref.hand:
 			if held.card_id == "paralysis":

@@ -13,7 +13,9 @@ extends RefCounted
 ##   main._is_target_in_card_range       -> range_bonus()    (Shocked Attraction)
 ##   main._apply_card_world_effects_inner -> world_effects() (the blink, the repel,
 ##                                          the bounce, the stun, the balls)
-##   main's tempo tick / battle end      -> on_tempo() / on_battle_end()  (the balls)
+##   main's tempo tick                   -> on_tempo()       (the balls)
+##   main._update_shock_aim              -> aim_target       (the face of a card that reads
+##                                          the aimed enemy's Shock: CardUI.set_aim_delta)
 ##   BuffManager.sync_flag_buffs         -> sync_badges()    (the balls' badge)
 ## docs/new_cards/F.md is the reference entry for each card, with the open
 ## questions. Tests: tests/test_new_cards_f.gd.
@@ -24,6 +26,7 @@ const CARD_IDS := ["generator", "energizer", "blue_lightning", "wet_metal", "sho
 # ---- PlayerStats metadata keys (a hero's standing effect) ----
 const BALLS := "ncf_balls"               # int: balls of lightning circling the hero
 const BALL_CLOCK := "ncf_ball_clock"     # int: tempo since they last struck
+const BALL_LEFT := "ncf_ball_left"       # int: tempo before they go out
 
 # ---- Numbers off the designer's message ----
 const GENERATOR_SHOCK_PER_TEMPO := 5     # 1 less tempo for every 5 Shock on the target
@@ -49,6 +52,7 @@ const ABSORBER_MAX_BALLS := 3
 const ABSORBER_RANGE := 5                # tiles: the Shock counted, and the balls' reach
 const BALL_DAMAGE := 5
 const BALL_TEMPO := 5
+const BALL_LIFE := 40                    # the balls last 40 tempo
 
 
 ## The Shock an enemy carries right now (0 for anything that is not one).
@@ -71,6 +75,26 @@ static func _shock(target, amount: int) -> void:
 # =====================================================================
 # Costs and reach that read the TARGET's Shock
 # =====================================================================
+
+## The enemy the selected card is being aimed at right now (main keeps it:
+## _update_shock_aim), so a card whose numbers read its target's Shock shows
+## them on its face as the cursor moves from enemy to enemy.
+static var aim_target = null
+
+## Cards whose face follows the aimed enemy: Overload's damage and tempo,
+## Generator's tempo, Energizer's mana.
+static func reads_target(card: Card) -> bool:
+	return card != null and card.card_id in ["overload", "generator", "energizer"]
+
+## Overload's extra damage against `target` (+3 for every 5 Shock on it).
+static func overload_bonus(target) -> int:
+	return (shock_on(target) / OVERLOAD_SHOCK_PER_STEP) * OVERLOAD_DAMAGE_PER_STEP
+
+## main.get_card_vacuum_values: what the aimed enemy adds to the face's damage.
+static func aim_damage_bonus(card: Card) -> int:
+	if card == null or card.card_id != "overload":
+		return 0
+	return overload_bonus(aim_target)
 
 ## main.play_selected_card: the tempo the target's Shock takes off or puts
 ## on the card, read as it is played. Generator costs 1 less for every 5
@@ -128,7 +152,7 @@ static func execute(card: Card, target, stats: PlayerStats, buff_mgr: BuffManage
 		"overload":
 			# +3 damage for every 5 Shock on the target, on this hit only.
 			if _alive(target):
-				var extra: int = (shock_on(target) / OVERLOAD_SHOCK_PER_STEP) * OVERLOAD_DAMAGE_PER_STEP
+				var extra: int = overload_bonus(target)
 				card.bonus_damage += extra
 				NewCardsD._hit(card, target, stats, buff_mgr, damage_reduction_pct, self_damage_percent)
 				card.bonus_damage -= extra
@@ -286,20 +310,31 @@ static func _enemies_near(main, p) -> Array:
 static func _absorber(main) -> void:
 	var p = main.player
 	var st = p.get_stats()
+	# The Shock on every enemy within 5 tiles is absorbed: counted, and gone.
 	var total := 0
 	for e in _enemies_near(main, p):
-		total += shock_on(e)
+		var s: int = shock_on(e)
+		if s <= 0:
+			continue
+		total += s
+		LightningFX.arc(main, e.position, p.position)
+		e.shock_stacks = 0
+		e.debuff_expired.emit(e, "shock")
+		e._update_status_indicators()
 	var had: int = int(st.get_meta(BALLS, 0))
-	var now: int = mini(ABSORBER_MAX_BALLS, had + total / ABSORBER_SHOCK_PER_BALL)
-	if now > had:
+	var gained: int = total / ABSORBER_SHOCK_PER_BALL
+	var now: int = mini(ABSORBER_MAX_BALLS, had + gained)
+	if gained > 0:
 		st.set_meta(BALLS, now)
+		st.set_meta(BALL_LEFT, BALL_LIFE)  # a recast that gains a ball starts the 40 again
 		if had == 0:
 			st.set_meta(BALL_CLOCK, 0)
 		_sync(p)
-	main.add_battle_log("Shock Absorber: %d Shock around you — %d ball%s of lightning" % [total, now, "" if now == 1 else "s"], Color(1.0, 1.0, 0.3))
+	main.add_battle_log("Shock Absorber: %d Shock absorbed — %d ball%s of lightning" % [total, now, "" if now == 1 else "s"], Color(1.0, 1.0, 0.3))
 
 
-## main's tempo tick: every 5 tempo each ball strikes a random enemy within 5.
+## main's tempo tick: every 5 tempo each ball strikes a random enemy within
+## 5; after 40 tempo the balls go out.
 static func on_tempo(main, amount: int) -> void:
 	if amount <= 0:
 		return
@@ -310,31 +345,34 @@ static func on_tempo(main, amount: int) -> void:
 		var balls: int = int(st.get_meta(BALLS, 0))
 		if balls <= 0:
 			continue
-		var clock: int = int(st.get_meta(BALL_CLOCK, 0)) + amount
-		while clock >= BALL_TEMPO:
-			clock -= BALL_TEMPO
-			for _i in range(balls):
-				var near: Array = _enemies_near(main, p).filter(func(e): return not e.is_hidden())
-				if near.is_empty():
-					break
-				var e = near[randi() % near.size()]
-				LightningFX.arc(main, p.position, e.position)
-				e.take_damage(BALL_DAMAGE, true, DamageTypes.Type.LIGHTNING)
-		st.set_meta(BALL_CLOCK, clock)
-
-
-## The fight is over: the balls go out.
-static func on_battle_end(main) -> void:
-	for p in main._all_players():
-		if is_instance_valid(p) and p.has_method("get_stats") and p.get_stats() != null:
-			clear_stats(p.get_stats())
-			_sync(p)
+		var clock: int = int(st.get_meta(BALL_CLOCK, 0))
+		var left: int = int(st.get_meta(BALL_LEFT, BALL_LIFE))
+		for _t in range(amount):
+			clock += 1
+			left -= 1
+			if clock >= BALL_TEMPO:
+				clock = 0
+				for _i in range(balls):
+					var near: Array = _enemies_near(main, p).filter(func(e): return not e.is_hidden())
+					if near.is_empty():
+						break
+					var e = near[randi() % near.size()]
+					LightningFX.arc(main, p.position, e.position)
+					e.take_damage(BALL_DAMAGE, true, DamageTypes.Type.LIGHTNING)
+			if left <= 0:
+				break
+		if left <= 0:
+			clear_stats(st)
+		else:
+			st.set_meta(BALL_CLOCK, clock)
+			st.set_meta(BALL_LEFT, left)
+		_sync(p)
 
 
 static func clear_stats(stats) -> void:
 	if stats == null:
 		return
-	for k in [BALLS, BALL_CLOCK]:
+	for k in [BALLS, BALL_CLOCK, BALL_LEFT]:
 		if stats.has_meta(k):
 			stats.remove_meta(k)
 
@@ -343,7 +381,8 @@ static func clear_stats(stats) -> void:
 static func sync_badges(bm) -> void:
 	var st = bm.owner_stats
 	var balls: int = int(st.get_meta(BALLS, 0)) if st != null else 0
+	var left: int = int(st.get_meta(BALL_LEFT, 0)) if st != null else 0
 	bm._sync_generic("shock_absorber", balls > 0, "Shock Absorber",
-		"%d ball%s of lightning: every %d tempo each deals %d damage to a random enemy within %d tiles" % [balls, "" if balls == 1 else "s",
-			BALL_TEMPO, BALL_DAMAGE, ABSORBER_RANGE],
-		Color(1.0, 0.9, 0.3), -1, balls)
+		"%d ball%s of lightning: every %d tempo each deals %d damage to a random enemy within %d tiles (%d tempo left)" % [balls,
+			"" if balls == 1 else "s", BALL_TEMPO, BALL_DAMAGE, ABSORBER_RANGE, left],
+		Color(1.0, 0.9, 0.3), left, balls)

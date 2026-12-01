@@ -978,6 +978,7 @@ func _process(delta: float) -> void:
 	_update_card_closeup()
 	_update_hand_hover()
 	_update_battlefield_enemy_hover()
+	_update_shock_aim()
 	_update_status_icon_hover()
 	_update_loot_menu_presence()
 	_update_self_target_hover()
@@ -1398,6 +1399,34 @@ func _card_roll_favours_player(card: Card, e) -> bool:
 		var hit: bool = card.rng_selected_index == 0
 		return hit != card.chance_is_downside
 	return true
+
+## A selected card whose numbers read its target's Shock (Overload, Generator,
+## Energizer) shows them on its face for the enemy under the cursor, and goes
+## back to its printed numbers when the cursor leaves or the card is put down.
+var _shock_aim_sig: Array = []
+var _shock_aim_ui = null
+
+func _update_shock_aim() -> void:
+	var card: Card = null
+	if deck_manager and selected_card_index >= 0 and selected_card_index < deck_manager.hand.size():
+		card = deck_manager.hand[selected_card_index]
+	if not NewCardsF.reads_target(card):
+		card = null
+	var e = null
+	if card and _prev_battlefield_hover and is_instance_valid(_prev_battlefield_hover) \
+			and not _prev_battlefield_hover.is_dead and not _is_ui_window_open():
+		e = _prev_battlefield_hover
+	var ui = _hand_ui_for_card(card) if card else null
+	var sig: Array = [card, e, NewCardsF.shock_on(e), ui]
+	if sig == _shock_aim_sig:
+		return
+	_shock_aim_sig = sig
+	NewCardsF.aim_target = e
+	if _shock_aim_ui != null and is_instance_valid(_shock_aim_ui) and _shock_aim_ui != ui:
+		_shock_aim_ui.set_aim_delta(0, 0)
+	_shock_aim_ui = ui
+	if ui:
+		ui.set_aim_delta(NewCardsF.mana_cut(card, e), NewCardsF.tempo_delta(card, e))
 
 func _update_battlefield_enemy_hover() -> void:
 	## Check if mouse is hovering over a battlefield enemy and highlight its panel entry.
@@ -6437,7 +6466,6 @@ func _on_all_enemies_defeated() -> void:
 	_clear_specters()
 	_smoke_zones.clear()
 	NewCardsE.on_battle_end(self)  # The Ledger closes, the fog lifts
-	NewCardsF.on_battle_end(self)  # the balls of lightning go out
 	# Bone-arrow skeletons and Draupnir duplicates deliberately survive the
 	# wave — "lives until killed": one cumulative journey, no battle resets.
 	_clear_spirit_bows()
@@ -9096,6 +9124,8 @@ func calculate_damage_preview_split(card: Card, target_enemy: Enemy) -> Dictiona
 	# Premeditated: the first card at an enemy Premeditated exposed carries
 	# its +15 onto the hit (Card._execute_card moves it onto the next hit).
 	total_damage += target_enemy.premeditated_card_bonus
+	if card.card_id == "overload":
+		total_damage += NewCardsF.overload_bonus(target_enemy)  # +3 per 5 Shock on it
 
 	# Enemy side, exactly as take_damage will run it: resistances, lowered
 	# defense, Eat / Solemn Independence, Brace, the pending Premeditated
@@ -9202,7 +9232,7 @@ func get_card_vacuum_values(card: Card) -> Dictionary:
 
 	# Damage.
 	if card.card_type == Card.CardType.ATTACK and card.base_damage > 0:
-		out["damage"] = _card_player_damage(card)
+		out["damage"] = _card_player_damage(card) + NewCardsF.aim_damage_bonus(card)  # Overload: the aimed enemy's Shock
 		out["damage_base"] = card.base_damage
 
 	# Block — mirrors PlayerStats.add_armor without applying it, including

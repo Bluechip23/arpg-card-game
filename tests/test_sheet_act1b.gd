@@ -10,7 +10,7 @@ extends SceneTree
 ##    every living collector by 5, and the player holds Drain while it is in
 ##    hand; Strike adds the Strengthen.
 ##  - Hydra: base 190 HP, 25/25/25 resists, +2 strength on a non-player hit.
-##  - Crypt Crawler: Paralysis costs 10 mana / 5 tempo.
+##  - Crypt Crawler: Webbed costs 10 mana / 5 tempo.
 ##  - Werewolf: the first claw on a NEW target costs the full 5 tempo.
 ##  - Cerberus: Bite and Venom Tail are Async; the venom aftermath lands when
 ##    the stun is actually gone.
@@ -254,7 +254,7 @@ func _test_hydra() -> void:
 func _test_crawler() -> void:
 	print("-- Crypt Crawler --")
 	var p: Card = Card.create_by_id("paralysis")
-	_check(p.mana_cost == 10 and p.tempo_cost == 5, "Paralysis costs 10 mana / 5 tempo")
+	_check(p.mana_cost == 10 and p.tempo_cost == 5, "Webbed costs 10 mana / 5 tempo")
 	_check("Play it" in p.description and not ("10 mana" in p.description), "and says to play it (the cost is on its badges, 2026-11-23)")
 
 # -------------------------------------------------------------- Werewolf

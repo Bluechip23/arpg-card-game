@@ -596,8 +596,8 @@ Costs are the code's raw numbers (the sheet writes mana in tens). Range is the b
 - **Out of Guesses** (`out_of_guesses`) — Mythic · 15 mana, 3 tempo · range melee · targets self · slots: deck only · not on the sheet (item kit / token)
   - Card text: Discard your whole hand, then draw that many cards.
   - Code: execute() -> _execute_out_of_guesses (card.gd:2633): discards every other card in hand via discard_card_from_hand, then draw_card() that many times. Self, melee.
-- **Paralysis** (`paralysis`) — Basic · 10 mana, 5 tempo · range melee · targets self · slots: deck only · not on the sheet (item kit / token)
-  - Card text: Webbed! You cannot move while this is in your hand. Play (10 mana, 5 tempo) to tear the webbing free.
+- **Webbed** (`paralysis`; named Paralysis until 2026-12-01) — Basic · 10 mana, 5 tempo · range melee · targets self · slots: deck only · not on the sheet (item kit / token)
+  - Card text: You cannot move while this is in your hand. Play (10 mana, 5 tempo) to tear the webbing free.
   - Code: Curse card added to hand by the Crypt Crawler (enemy.gd ~3488). Player._is_webbed() refuses movement while any 'paralysis' card is in hand. Playing it: execute() branch 'pass'; erase_on_play = true removes it from the deck. linger = true lets it exceed the hand cap. 10 mana / 5 tempo (the sheet's price).
 - **Patience** (`patience`) — Common · 20 mana, 3 tempo · range melee · targets self · slots: Spear · sheet: Utility, self
   - Card text: In 15 tempo, draw 3 cards.

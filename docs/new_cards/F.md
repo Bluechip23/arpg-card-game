@@ -11,8 +11,9 @@ Hooks: `Card._execute_card` (the hits and the Shock),
 `play_selected_card` (Generator's and Overload's tempo),
 `_is_target_in_card_range` (Shocked Attraction's reach),
 `_apply_card_world_effects_inner` (the blink, the repel, the bounce, the
-stun, the balls), the tempo tick and `_on_all_enemies_defeated` (the balls
-of lightning); `BuffManager.sync_flag_buffs` (their badge).
+stun, the balls), the tempo tick (the balls of lightning) and
+`_update_shock_aim` (a selected card's face following the aimed enemy's
+Shock); `BuffManager.sync_flag_buffs` (the balls' badge).
 
 **Common to all ten — the message gave none of these, so they are
 scaffolded:** rarity **Rare**; **no slots** (deck only, as Feint was);
@@ -30,12 +31,12 @@ tempo into the card's own tempo.
 - **Generator** (`generator`) — Rare · 30 mana, 8 tempo (resolves tick 1) · Ranged 3 · targets enemy · slots: none · Spell
   - Text: Deal 14 damage. Costs 1 less tempo for every 5 Shock on the target.
   - Code: one spell hit through `Card._execute_slash` (14, lightning). As the card is played on an enemy, `NewCardsF.tempo_cut` takes `floor(Shock / 5)` off the tempo (never below 0; the log says how much). It applies no Shock itself and spends none.
-  - Mismatch / open question: the cut depends on the enemy clicked, so the **hand face always shows 8** — the real cost is only known at the click (it is logged). · At 40 Shock it is free of tempo. · The Shock is read as the card is played, not as it lands (the same moment at tick 1).
+  - Mismatch / open question: the cut depends on the enemy aimed at: unselected, the face shows 8; selected, it shows the cost for the enemy under the cursor (see Overload). · At 40 Shock it is free of tempo. · The Shock is read as the card is played, not as it lands (the same moment at tick 1).
 
 - **Energizer** (`energizer`) — Rare · 50 mana, 5 tempo (resolves tick 3) · Ranged 5 · targets enemy · slots: none · Spell
   - Text: Deal 2 damage twice, applying 5 Shock with each hit. Costs 1 less mana for each Shock on the target.
   - Code: two spell hits on the same target, each its own roll (INT added to each 2, its own crit), each followed by `apply_debuff("shock", 5)`. A target the first hit kills takes no second. `NewCardsF.mana_cut` takes 1 mana per Shock on the clicked enemy off the price in `DeckManager.compute_play_cost` (never below 0).
-  - Mismatch / open question: **no range was given** — scaffolded as Ranged 5. · As Generator, the hand face shows the printed 50. · Mana runs on the ×10 scale, so "1 mana per Shock" is small: 10 Shock makes it 40. Is 10 per Shock meant? · With under 50 mana the play is still allowed when the target's Shock brings the price within reach.
+  - Mismatch / open question: **no range was given** — scaffolded as Ranged 5. · As Generator, the face shows the price for the enemy under the cursor while the card is selected. · Mana runs on the ×10 scale, so "1 mana per Shock" is small: 10 Shock makes it 40. Is 10 per Shock meant? · With under 50 mana the play is still allowed when the target's Shock brings the price within reach.
 
 - **Blue Lightning** (`blue_lightning`) — Rare · 60 mana, 3 tempo (resolves tick 3) · Ranged 5 · targets enemy · slots: none · Spell
   - Text: Deal 12 damage. Apply 5 Shock and 5 Burn.
@@ -65,14 +66,14 @@ tempo into the card's own tempo.
 - **Paralysis** (`shock_paralysis`) — Rare · 10 mana, 5 tempo (resolves tick 1) · Ranged 5 · targets enemy · slots: none · Utility
   - Text: If the enemy has more than 20 Shock, Stun it for 10 tempo.
   - Code: `shock_on(target) > 20` → `apply_debuff("stun", 10)`. At 20 or less nothing happens (the card is spent and the log says how much Shock it had). It spends no Shock.
-  - Mismatch / open question: **the game already has a card named Paralysis** — the Crypt Crawler's web puts it in your hand (`paralysis`). This one has its own id but the same name on its face; one of the two wants renaming. · **No trigger tick was given** — it lands on tick 1. · "Over 20" is 21 or more.
+  - Mismatch / open question: the Crypt Crawler's card held this name; it is **Webbed** since 2026-12-01 (its id is still `paralysis`, for saves, so this card's id is `shock_paralysis`). · **No trigger tick was given** — it lands on tick 1. · "Over 20" is 21 or more.
 
 - **Overload** (`overload`) — Rare · 10 mana, 1 tempo (resolves tick 1) · Ranged 6 · targets enemy · slots: none · Spell
   - Text: Deal 5 damage. For every 5 Shock on the target: +3 damage and +1 tempo, paid after it lands.
   - Code: `floor(Shock / 5)` steps, read as the card is played. Each step adds 1 tempo (`NewCardsF.tempo_delta`, added after the resolve tick is fixed at 1, so the hit lands on the first tick and the extra tempo follows it) and 3 damage on this hit (`bonus_damage`, before INT). It applies and spends no Shock.
-  - Mismatch / open question: the hand face shows the printed 1 tempo and 5 damage; the real numbers depend on the enemy clicked (the tempo is logged).
+  - The face follows the aim (designer, 2026-12-01): while Overload is the selected card, its tempo, its tempo dots and the damage in its text show the numbers for the enemy under the cursor, in yellow, and go back to the printed 1 and 5 when the cursor leaves (`main._update_shock_aim` → `CardUI.set_aim_delta`). The damage preview over the enemy counts the bonus too. Generator's tempo and Energizer's mana follow the aim the same way.
 
 - **Shock Absorber** (`shock_absorber`) — Rare · 80 mana, 7 tempo (resolves tick 7) · targets self · slots: none · Utility
-  - Text: Gain 1 ball of lightning for every 10 Shock on the enemies within 5 tiles of you, up to 3. Every 5 tempo, each ball deals 5 damage to a random enemy within 5 tiles.
-  - Code: when it resolves, the Shock on every living enemy within 5 grid cells of the caster is added up; `floor(total / 10)` balls are gained, 3 at most in all (a recast tops up, never past 3). The balls are a standing effect on the caster (a "Shock Absorber" badge counts them). Every 5 tempo each ball deals 5 lightning damage to a random visible enemy within 5 cells, re-picked per ball, with the lightning arc drawn from the caster. They go out when all enemies are defeated.
-  - Mismatch / open question: **"surrounding shock" / "per 10 shock on the enemy"** is read as the total over the enemies within 5 tiles (two enemies with 5 each make a ball). · **Despite the name, the Shock is counted, not taken** — the text does not say it is removed. · **No duration was given** — the balls last the rest of the fight. · The 5 damage is flat (no INT, no crit): a standing effect, not a card hit. · **Art**: the balls have no sprite of their own circling the hero — no pack has one; they show as the badge and as the Shock arc when they strike.
+  - Text: Absorb all Shock from the enemies within 5 tiles of you. Gain 1 ball of lightning for every 10 absorbed, up to 3, for 40 tempo. Every 5 tempo, each ball deals 5 damage to a random enemy within 5 tiles.
+  - Code: when it resolves, the Shock on every living enemy within 5 grid cells of the caster is added up **and removed from them** (designer, 2026-12-01); `floor(total / 10)` balls are gained, 3 at most in all. The balls are a standing effect on the caster for **40 tempo** (a "Shock Absorber" badge counts the balls and the tempo left). Every 5 tempo each ball deals 5 lightning damage to a random visible enemy within 5 cells, re-picked per ball, with the lightning arc drawn from the caster.
+  - Mismatch / open question: "surrounding shock" / "per 10 shock on the enemy" is read as the total over the enemies within 5 tiles (two enemies with 5 each make a ball). · **All** the Shock in reach is absorbed, also what is left over past a multiple of 10 or past the third ball. · A recast that gains a ball tops the count up (never past 3) and starts the 40 tempo again; one that gains none changes nothing. · The 5 damage is flat (no INT, no crit): a standing effect, not a card hit. · **Art**: the balls have no sprite of their own circling the hero — no pack has one; they show as the badge and as the Shock arc when they strike.

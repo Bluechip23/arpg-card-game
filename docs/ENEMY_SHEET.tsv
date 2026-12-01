@@ -24,7 +24,7 @@ Wyvern	Elite	7	Act 1 — Mountains	125	0	6	4	25%	35%	25%	Bite: 25 damage	5	Talon
 Spirit Collector	Mid Tier	5	Act 1 — Graveyard	50	0	3	4				Strike — 8 dmg	3	Collect Soul — 8 dmg; adds 'Release Soul: 15mana, 2 tempo: give all soul collecters strengthen' card to your hand. While "release soul" is in a players hand they are inflicted with Drain 	8					'Release Soul' deals 1 dmg per tempo until played, then is erased
 Air Mage	Mid-tier	6	Act 1 — Forest	30	0	6	3				Gust — 5 wind dmg, range 8	5							Long-range caster
 Bugbear	Mid-Tier	5	Act 1 — Forest	50	0	6	4				Strike — 6 dmg	5							First Strike: +8 dmg if it hits you before you have hit it
-Crypt Crawler	Mid-tier	5	Act 1 — Graveyard	28	0	3	4				Bite — 6 dmg	3	Web — adds 'Paralysis' card (cannot move until played). Paralysis is 10m/5 Tempo	3					Webs you after 3 consecutive attacks
+Crypt Crawler	Mid-tier	5	Act 1 — Graveyard	28	0	3	4				Bite — 6 dmg	3	Web — adds 'Webbed' card (cannot move until played). Webbed is 10m/5 Tempo	3					Webs you after 3 consecutive attacks
 Demon	Mid-Tier	6	Act 2 — Underworld	65	0	2	2				Mimic (async) - Create a duplicate version of the demon. This is just a copy, and appears to be identical to the demon himself to the player. Meaning all health, debuffs, buffs etc carry over to the mimic. Each particular Demon can only have 2 mimics of themselves at once. The mimics have 1 health but can deal damage as normal.	8	Cuff the target for 15 tempo (Async)	8	Attack - 8 damage	5
 Earth Mage	Mid-tier	6	Act 1 — Forest	65	0	5	5				Boulder — 9 earth dmg, melee	6							Gains 4 armor every time it is hit
 Fire Goblin Mage	Mid-tier	5	Act 1 — Cave	10	0	2	3				Ember — 7 dmg + 1 Burn, range 4	4

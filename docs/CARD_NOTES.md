@@ -85,8 +85,8 @@ Hits a RANDOM enemy (no aiming) — plays immediately, resolved in main.gd.
 ### `choke`
 - `card.card_type_name = "Spell"` — an offensive SPELL: Offensive → Spell on the card web, not an Attack
 
-### `paralysis`
-Crypt Crawler web: while this sits in your hand you cannot move (other
+### `paralysis` — Webbed
+Crypt Crawler web (the card is named Webbed since 2026-12-01; the id stays): while this sits in your hand you cannot move (other
 actions are fine). Playing it tears the webbing free and erases it.
 sheet: "Paralysis is 10m/5 Tempo".
 - `card.linger = true` — forced into hand; may exceed the hand cap

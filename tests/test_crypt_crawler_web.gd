@@ -6,7 +6,7 @@ extends SceneTree
 ## back rising, pulling strands of web from the spider, gathering them into a
 ## ball over its head, the throw, and sinking again, four facing rows. The ball flies
 ## to its prey (Ball.png) and where it lands the web (Web.png) is strung
-## about their feet, held while they hold the Paralysis card.
+## about their feet, held while they hold the Webbed card.
 ## Run: godot --headless --path . --script tests/test_crypt_crawler_web.gd
 
 var failures := 0
@@ -86,7 +86,7 @@ func _run() -> void:
 	_check(Vector2(web.global_position.x - pl.x, web.global_position.z - pl.z).length() < 0.05, "about its prey's feet")
 	_check(web._delay > 0.0 and balls.size() > 0 and absf(web._delay - balls[balls.size() - 1].total_time()) < 0.05, "it shows as the ball lands")
 	await create_timer(web.total_time() + 0.6).timeout
-	_check(is_instance_valid(web) and web._sprite.visible and web._sprite.modulate.a > 0.9, "the web stays while the Paralysis card is in hand")
+	_check(is_instance_valid(web) and web._sprite.visible and web._sprite.modulate.a > 0.9, "the web stays while the Webbed card is in hand")
 	var deck = main.player.get_deck_manager()
 	for c in deck.hand.duplicate():
 		if c.card_id == "paralysis":

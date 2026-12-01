@@ -2547,7 +2547,7 @@ func _execute_card(target, player_stats: PlayerStats = null, deck_manager = null
 			pass  # Paying its price (25% of max mana, 5 tempo) IS the effect — erase_on_play removes it
 		"djinn_wish":
 			pass  # Paying the 60 mana IS the effect — erase_on_play removes it
-		"paralysis":
+		"paralysis":  # the Crypt Crawler's card, named Webbed (designer, 2026-12-01); the id stays for saves
 			pass  # Tearing the webbing free IS the effect — erase_on_play removes it
 		"release_soul":
 			_execute_release_soul(target)  # erase_on_play removes the card; the collectors drink the soul
@@ -3152,7 +3152,7 @@ func is_mixed_offensive() -> bool:
 	return is_attack() == spell
 
 ## The cards an enemy, a curse or a drawback forces on the player: Lightly
-## Dazed (Armored Troll), Minor Wounds (Reckless Strike's price), Paralysis
+## Dazed (Armored Troll), Minor Wounds (Reckless Strike's price), Webbed
 ## (Crypt Crawler), Release Soul (Spirit Collector), the Djinn's Wish and the
 ## Rat King's Infest — plus any future card printed as a Curse or Status.
 const NEGATIVE_CARD_IDS := {

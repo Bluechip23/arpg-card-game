@@ -528,6 +528,53 @@ func _test_overload() -> void:
 	_check(r["snap"].get("tick") == 1, "…all of it after the hit, which still lands on the first tick (%s)" % str(r["snap"].get("tick")))
 	_check(r["snap"].get("lost") == _spell(5 + 9), "…and 9 more damage (%s)" % str(r["snap"].get("lost")))
 	_check(ov.bonus_damage == 0 and foes[0].shock_stacks <= 17, "the bonus ends with the hit; it adds no Shock")
+	# The face follows the enemy aimed at.
+	_clean()
+	foes = _field([Vector2i(3, 0), Vector2i(3, 2)])
+	foes[0].shock_stacks = 17
+	ov = Card.create_by_id("overload")
+	dm.hand.append(ov)
+	main._on_hand_updated()
+	main.selected_card_index = dm.hand.find(ov)
+	var ui: CardUI = main._hand_ui_for_card(ov)
+	main._sidebar_hover_active = true  # the test steers the hover, not the mouse
+	main._prev_battlefield_hover = null
+	main._update_shock_aim()
+	_check(ui._pending_tempo == "1" and int(main.get_card_vacuum_values(ov)["damage"]) == _spell(5), "nothing aimed at: the face reads 1 tempo, 5 damage")
+	main._prev_battlefield_hover = foes[0]
+	main._update_shock_aim()
+	_check(ui._pending_tempo == "4" and int(main.get_card_vacuum_values(ov)["damage"]) == _spell(5) + 9,
+		"aimed at 17 Shock: the face reads 4 tempo and 9 more damage (%s tempo, %d)" % [ui._pending_tempo, int(main.get_card_vacuum_values(ov)["damage"])])
+	_check(str(ui.desc_label.text).contains(str(_spell(5) + 9)), "…in its text too")
+	_check(main.calculate_damage_preview(ov, foes[0]) >= main.calculate_damage_preview(ov, foes[1]) + 9 - 1, "the damage preview over the enemy counts it")
+	foes[0].shock_stacks = 5
+	main._update_shock_aim()
+	_check(ui._pending_tempo == "2", "the enemy's Shock changes: the face follows (%s)" % ui._pending_tempo)
+	main._prev_battlefield_hover = foes[1]
+	main._update_shock_aim()
+	_check(ui._pending_tempo == "1" and int(main.get_card_vacuum_values(ov)["damage"]) == _spell(5), "aimed at an enemy with no Shock: back to 1 and 5")
+	main._prev_battlefield_hover = foes[0]
+	main._update_shock_aim()
+	main.selected_card_index = -1
+	main._update_shock_aim()
+	_check(ui._pending_tempo == "1" and NewCardsF.aim_target == null, "the card put down: the printed face again")
+	# Generator and Energizer show their cut the same way.
+	foes[0].shock_stacks = 12
+	var gen := Card.create_by_id("generator")
+	var en := Card.create_by_id("energizer")
+	dm.hand.append(gen)
+	dm.hand.append(en)
+	main._on_hand_updated()
+	main.selected_card_index = dm.hand.find(gen)
+	main._update_shock_aim()
+	_check(main._hand_ui_for_card(gen)._pending_tempo == "6", "Generator aimed at 12 Shock shows 6 tempo")
+	main.selected_card_index = dm.hand.find(en)
+	main._update_shock_aim()
+	_check(main._hand_ui_for_card(en)._pending_mana == "38" and main._hand_ui_for_card(gen)._pending_tempo == "8", "Energizer shows 38 mana; Generator is back at 8")
+	main.selected_card_index = -1
+	main._prev_battlefield_hover = null
+	main._sidebar_hover_active = false
+	main._update_shock_aim()
 
 # ---------------------------------------------------------------- Shock Absorber
 
@@ -546,14 +593,16 @@ func _test_shock_absorber() -> void:
 	foes[0].shock_stacks = 16  # (Shock falls 1 a cycle over the card's 7 tempo: still over 20 between them)
 	foes[1].shock_stacks = 11
 	foes[2].shock_stacks = 40  # out of the 5 tiles: not counted
-	var r := _play(Card.create_by_id("shock_absorber"), main.player, null, _at(func(): return {"balls": _balls()}))
+	var r := _play(Card.create_by_id("shock_absorber"), main.player, null, _at(func(): return {"balls": _balls(), "left": int(stats.get_meta(NewCardsF.BALL_LEFT, 0))}))
 	var t := _finish()
 	_check(r["played"] and r["mana"] == 80 and t == 7, "80 mana and 7 tempo (%d mana, %d tempo)" % [r["mana"], t])
 	_check(r["snap"].get("tick") == 7, "it lands on the seventh tick (%s)" % str(r["snap"].get("tick")))
 	_check(r["snap"].get("balls") == 2, "20-odd Shock within 5 tiles: 2 balls (%s)" % str(r["snap"].get("balls")))
-	_check(foes[0].shock_stacks >= 10, "the Shock is counted, not taken")
+	_check(foes[0].shock_stacks == 0 and foes[1].shock_stacks == 0, "the Shock within 5 tiles is absorbed: gone from the enemies")
+	_check(foes[2].shock_stacks > 30, "an enemy further out keeps its Shock")
+	_check(r["snap"].get("left") == 40, "the balls last 40 tempo (%s)" % str(r["snap"].get("left")))
 	var badge = _badge("shock_absorber")
-	_check(badge != null and badge.stacks == 2, "a badge counts the balls")
+	_check(badge != null and badge.stacks == 2 and badge.duration == int(stats.get_meta(NewCardsF.BALL_LEFT, 0)), "a badge counts the balls and their tempo")
 	# Every 5 tempo each ball strikes an enemy within 5.
 	for e in foes:
 		e.current_health = e.max_health
@@ -578,7 +627,17 @@ func _test_shock_absorber() -> void:
 	_play(Card.create_by_id("shock_absorber"), main.player)
 	_finish()
 	_check(_balls() == 0, "9 Shock: no ball")
-	# The fight ends: the balls go out.
-	stats.set_meta(NewCardsF.BALLS, 3)
-	NewCardsF.on_battle_end(main)
-	_check(_balls() == 0 and _badge("shock_absorber") == null, "the balls go out when the fight ends")
+	# 40 tempo and they are gone.
+	foes = _field([Vector2i(3, 0)])
+	foes[0].shock_stacks = 35
+	_play(Card.create_by_id("shock_absorber"), main.player)
+	_finish()
+	_check(_balls() == 3, "30-odd Shock: 3 balls")
+	var left: int = int(stats.get_meta(NewCardsF.BALL_LEFT, 0))
+	_tempo(left - 1)
+	_check(_balls() == 3, "still there a tempo before the end")
+	_tempo(1)
+	_check(_balls() == 0 and _badge("shock_absorber") == null, "after 40 tempo the balls go out")
+	var hp: int = foes[0].current_health
+	_tempo(10)
+	_check(foes[0].current_health == hp, "…and strike no more")

@@ -996,12 +996,12 @@ func _test_out_of_guesses() -> void:
 	_check(old.all(func(c): return dm.discard_pile.has(c)), "…the old hand is in the discard pile")
 
 func _test_paralysis() -> void:
-	print("-- Paralysis --")
+	print("-- Webbed --")
 	_fresh()
 	var pa := Card.create_by_id("paralysis")
 	dm.hand.append(pa)
 	var moved: bool = main.player.move_to_grid(main._ground_pos(home + Vector2i(0, 1)), 1)
-	_check(not moved and main.player._is_webbed(), "Paralysis: you cannot move while it is in hand")
+	_check(not moved and main.player._is_webbed(), "Webbed: you cannot move while it is in hand")
 	var r := _play(pa, main.player)
 	_check(r["played"] and r["mana"] == 10 and r["tempo"] == 5 and not dm.discard_pile.has(pa), "…play it (10 mana, 5 tempo) to tear it free — it is gone")
 	_check(not main.player._is_webbed(), "…and you can move again")

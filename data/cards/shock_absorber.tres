@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 card_id = "shock_absorber"
 card_name = "Shock Absorber"
-description = "Gain 1 ball of lightning for every 10 Shock on the enemies within 5 tiles of you, up to 3. Every 5 tempo, each ball deals 5 damage to a random enemy within 5 tiles."
+description = "Absorb all Shock from the enemies within 5 tiles of you. Gain 1 ball of lightning for every 10 absorbed, up to 3, for 40 tempo. Every 5 tempo, each ball deals 5 damage to a random enemy within 5 tiles."
 card_type = 2
 card_type_name = "Utility"
 mana_cost = 80
