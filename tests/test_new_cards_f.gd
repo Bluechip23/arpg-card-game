@@ -1,7 +1,8 @@
 extends SceneTree
 
 ## The Shock cards (docs/new_cards/F.md; designer, 2026-12-01): Generator,
-## Energizer, Blue Lightning, Wet Metal, Shocked Attraction. Every card is
+## Energizer, Blue Lightning, Wet Metal, Shocked Attraction, Polarization,
+## Shared Current, Paralysis, Overload, Shock Absorber. Every card is
 ## played through the REAL play path in a booted main.tscn (the dojo):
 ## DeckManager.play_card charges the mana, TempoManager ticks the card's
 ## tempo, _resolve_queued_card runs the executor and main's world effects.
@@ -46,6 +47,11 @@ func _run() -> void:
 	_test_blue_lightning()
 	_test_wet_metal()
 	_test_shocked_attraction()
+	_test_polarization()
+	_test_shared_current()
+	_test_paralysis()
+	_test_overload()
+	_test_shock_absorber()
 	print("=== %d failure(s) ===" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -233,7 +239,7 @@ func _at(extra: Callable) -> Callable:
 
 func _test_taxonomy() -> void:
 	print("-- Shapes --")
-	for cid in ["generator", "energizer", "blue_lightning", "wet_metal"]:
+	for cid in ["generator", "energizer", "blue_lightning", "wet_metal", "shared_current", "overload"]:
 		var c := Card.create_by_id(cid)
 		_check(c.school == Card.CardSchool.SPELL and c.is_offensive() and not c.is_attack() and not c.is_mixed_offensive(),
 			"%s: an offensive spell, not an attack" % cid)
@@ -249,6 +255,16 @@ func _test_taxonomy() -> void:
 	_check(SkillIconArt.CARD_PAINTINGS.has("shocked_attraction"), "Shocked Attraction has its painting")
 	for cid in NewCardsF.CARD_IDS:
 		_check(Card.CARD_IDS.has(cid) and Card.create_by_id(cid) != null, "%s is in the catalogue" % cid)
+		_check(SkillIconArt.CARD_PAINTINGS.has(cid) and ResourceLoader.exists(SkillIconArt.CARD_ART_DIR + cid + ".png"), "%s has its painting" % cid)
+	for cid in ["polarization", "shock_paralysis", "shock_absorber"]:
+		var u := Card.create_by_id(cid)
+		_check(u.card_type == Card.CardType.UTILITY and not u.is_offensive() and u.school != Card.CardSchool.SPELL, "%s: a utility" % cid)
+	_check(Card.create_by_id("polarization").get_range_display() == "Ranged 4", "Polarization: Ranged 4")
+	_check(Card.create_by_id("shared_current").get_range_display() == "Ranged 7", "Shared Current: Ranged 7")
+	_check(Card.create_by_id("shock_paralysis").get_effective_range() == 5, "Paralysis: range 5")
+	_check(Card.create_by_id("overload").get_range_display() == "Ranged 6", "Overload: Ranged 6")
+	_check(Card.create_by_id("shock_paralysis").card_name == "Paralysis" and Card.create_by_id("paralysis").card_id == "paralysis",
+		"the new Paralysis has its own id; the Crypt Crawler's status card keeps its own")
 
 # ---------------------------------------------------------------- Generator
 
@@ -399,3 +415,170 @@ func _test_shocked_attraction() -> void:
 	r = _play(Card.create_by_id("shocked_attraction"), foes[0], null, _at(func(): return {"shock": foes[0].shock_stacks, "cell": _pc()}))
 	_finish()
 	_check(r["snap"].get("cell") == start and r["snap"].get("shock") == 7, "already beside it: stays put, 7 Shock")
+
+# ---------------------------------------------------------------- Polarization
+
+func _cell(e) -> Vector2i:
+	return gm.world_to_grid(e.position)
+
+func _test_polarization() -> void:
+	print("-- Polarization --")
+	_clean()
+	var foes: Array = _field([Vector2i(3, 0), Vector2i(4, 0)])
+	foes[0].shock_stacks = 2
+	foes[1].shock_stacks = 1
+	var a0: Vector2i = _cell(foes[0])
+	var b0: Vector2i = _cell(foes[1])
+	var r := _play(Card.create_by_id("polarization"), foes[0], null, _at(func(): return {"a": _cell(foes[0]), "b": _cell(foes[1])}))
+	var t := _finish()
+	_check(r["mana"] == 10 and t == 2, "10 mana and 2 tempo (%d mana, %d tempo)" % [r["mana"], t])
+	_check(r["snap"].get("tick") == 1, "it lands on the first tick (%s)" % str(r["snap"].get("tick")))
+	var a1: Vector2i = r["snap"].get("a", a0)
+	var b1: Vector2i = r["snap"].get("b", b0)
+	_check(a1.x < a0.x and a0.x - a1.x <= 3 and a1.y == a0.y, "the clicked enemy is thrown away from the other (%s -> %s)" % [str(a0), str(a1)])
+	_check(b1 == b0 + Vector2i(3, 0), "the other is thrown 3 tiles the other way (%s -> %s)" % [str(b0), str(b1)])
+	_check(_lost(foes[0]) == 0 and _lost(foes[1]) == 0 and foes[0].shock_stacks > 0, "no damage, and the Shock stays")
+	# The partner needs Shock.
+	_clean()
+	foes = _field([Vector2i(3, 0), Vector2i(4, 0)])
+	foes[0].shock_stacks = 2
+	a0 = _cell(foes[0]); b0 = _cell(foes[1])
+	_play(Card.create_by_id("polarization"), foes[0])
+	_finish()
+	_check(_cell(foes[0]) == a0 and _cell(foes[1]) == b0, "only one of the two Shocked: nobody moves")
+	# The target needs Shock.
+	_clean()
+	foes = _field([Vector2i(3, 0), Vector2i(4, 0)])
+	foes[1].shock_stacks = 2
+	a0 = _cell(foes[0])
+	_play(Card.create_by_id("polarization"), foes[0])
+	_finish()
+	_check(_cell(foes[0]) == a0, "a target with no Shock: nobody moves")
+	# More than 2 tiles apart.
+	_clean()
+	foes = _field([Vector2i(1, 0), Vector2i(4, 0)])
+	foes[0].shock_stacks = 2
+	foes[1].shock_stacks = 2
+	a0 = _cell(foes[0]); b0 = _cell(foes[1])
+	_play(Card.create_by_id("polarization"), foes[0])
+	_finish()
+	_check(_cell(foes[0]) == a0 and _cell(foes[1]) == b0, "3 tiles apart: nobody moves")
+	foes = _field([Vector2i(5, 0)])
+	_check(not main._is_target_in_card_range(Card.create_by_id("polarization"), foes[0]), "an enemy 5 away is out of reach (range 4)")
+
+# ---------------------------------------------------------------- Shared Current
+
+func _test_shared_current() -> void:
+	print("-- Shared Current --")
+	_clean()
+	# Two Shocked and one not beside the aimed tile; one Shocked far from it.
+	var foes: Array = _field([Vector2i(5, 0), Vector2i(6, 1), Vector2i(5, -1), Vector2i(-3, 0)])
+	foes[0].shock_stacks = 3
+	foes[1].shock_stacks = 1
+	foes[3].shock_stacks = 9
+	var r := _play(Card.create_by_id("shared_current"), main.player, Vector2i(5, 0), _at(func(): return {
+		"lost": [_lost(foes[0]), _lost(foes[1]), _lost(foes[2]), _lost(foes[3])],
+		"shock": [foes[0].shock_stacks, foes[1].shock_stacks, foes[2].shock_stacks, foes[3].shock_stacks]}))
+	var t := _finish()
+	_check(r["played"] and r["mana"] == 100 and t == 5, "100 mana and 5 tempo (%d mana, %d tempo)" % [r["mana"], t])
+	_check(r["snap"].get("tick") == 4, "it lands on the fourth tick (%s)" % str(r["snap"].get("tick")))
+	var lost: Array = r["snap"].get("lost", [0, 0, 0, 0])
+	var shock: Array = r["snap"].get("shock", [0, 0, 0, 0])
+	_check(lost[0] == _spell(10) and lost[1] == _spell(10), "10 spell damage to each Shocked enemy near the point (%s)" % str(lost))
+	_check(shock[0] == 10 and shock[1] == 8, "…and 7 Shock each (%s)" % str(shock))
+	_check(lost[2] == 0 and shock[2] == 0, "an enemy near the point with no Shock is passed by")
+	_check(lost[3] == 0 and shock[3] == 9, "a Shocked enemy far from the point is not reached")
+
+# ---------------------------------------------------------------- Paralysis
+
+func _test_paralysis() -> void:
+	print("-- Paralysis --")
+	_clean()
+	var foes: Array = _field([Vector2i(5, 0)])
+	foes[0].shock_stacks = 20
+	var r := _play(Card.create_by_id("shock_paralysis"), foes[0], null, _at(func(): return {"stun": foes[0].stun_tempo, "on": foes[0].is_stunned}))
+	var t := _finish()
+	_check(r["mana"] == 10 and t == 5, "10 mana and 5 tempo (%d mana, %d tempo)" % [r["mana"], t])
+	_check(r["snap"].get("on") == false, "exactly 20 Shock is not over 20: no Stun")
+	_clean()
+	foes = _field([Vector2i(5, 0)])
+	foes[0].shock_stacks = 21
+	r = _play(Card.create_by_id("shock_paralysis"), foes[0], null, _at(func(): return {"stun": foes[0].stun_tempo, "on": foes[0].is_stunned, "shock": foes[0].shock_stacks}))
+	_finish()
+	_check(r["snap"].get("on") == true and r["snap"].get("stun") == 10, "21 Shock: Stunned for 10 tempo (%s)" % str(r["snap"].get("stun")))
+	_check(r["snap"].get("shock") == 21 and _lost(foes[0]) == 0, "it spends no Shock and deals no damage")
+
+# ---------------------------------------------------------------- Overload
+
+func _test_overload() -> void:
+	print("-- Overload --")
+	_clean()
+	var foes: Array = _field([Vector2i(6, 0)])
+	var r := _play(Card.create_by_id("overload"), foes[0], null, _at(func(): return {"lost": _lost(foes[0])}))
+	var t := _finish()
+	_check(r["mana"] == 10 and t == 1, "no Shock: 10 mana and 1 tempo (%d mana, %d tempo)" % [r["mana"], t])
+	_check(r["snap"].get("lost") == _spell(5), "5 spell damage (%s)" % str(r["snap"].get("lost")))
+	_clean()
+	foes = _field([Vector2i(6, 0)])
+	foes[0].shock_stacks = 17
+	var ov := Card.create_by_id("overload")
+	r = _play(ov, foes[0], null, _at(func(): return {"lost": _lost(foes[0])}))
+	t = _finish()
+	_check(t == 4, "17 Shock: 3 more tempo (%d)" % t)
+	_check(r["snap"].get("tick") == 1, "…all of it after the hit, which still lands on the first tick (%s)" % str(r["snap"].get("tick")))
+	_check(r["snap"].get("lost") == _spell(5 + 9), "…and 9 more damage (%s)" % str(r["snap"].get("lost")))
+	_check(ov.bonus_damage == 0 and foes[0].shock_stacks <= 17, "the bonus ends with the hit; it adds no Shock")
+
+# ---------------------------------------------------------------- Shock Absorber
+
+func _balls() -> int:
+	return int(stats.get_meta(NewCardsF.BALLS, 0))
+
+func _badge(key: String) -> Buff:
+	bm.sync_flag_buffs()
+	return bm._get_generic(key)
+
+func _test_shock_absorber() -> void:
+	print("-- Shock Absorber --")
+	_clean()
+	NewCardsF.clear_stats(stats)
+	var foes: Array = _field([Vector2i(3, 0), Vector2i(0, 4), Vector2i(8, 0)])
+	foes[0].shock_stacks = 16  # (Shock falls 1 a cycle over the card's 7 tempo: still over 20 between them)
+	foes[1].shock_stacks = 11
+	foes[2].shock_stacks = 40  # out of the 5 tiles: not counted
+	var r := _play(Card.create_by_id("shock_absorber"), main.player, null, _at(func(): return {"balls": _balls()}))
+	var t := _finish()
+	_check(r["played"] and r["mana"] == 80 and t == 7, "80 mana and 7 tempo (%d mana, %d tempo)" % [r["mana"], t])
+	_check(r["snap"].get("tick") == 7, "it lands on the seventh tick (%s)" % str(r["snap"].get("tick")))
+	_check(r["snap"].get("balls") == 2, "20-odd Shock within 5 tiles: 2 balls (%s)" % str(r["snap"].get("balls")))
+	_check(foes[0].shock_stacks >= 10, "the Shock is counted, not taken")
+	var badge = _badge("shock_absorber")
+	_check(badge != null and badge.stacks == 2, "a badge counts the balls")
+	# Every 5 tempo each ball strikes an enemy within 5.
+	for e in foes:
+		e.current_health = e.max_health
+	stats.set_meta(NewCardsF.BALL_CLOCK, 0)
+	_tempo(4)
+	_check(_lost(foes[0]) + _lost(foes[1]) == 0, "nothing before 5 tempo")
+	_tempo(1)
+	_check(_lost(foes[0]) + _lost(foes[1]) == 10, "at 5 tempo: 2 balls, 5 damage each (%d)" % (_lost(foes[0]) + _lost(foes[1])))
+	_check(_lost(foes[2]) == 0, "an enemy 8 away is never struck")
+	_tempo(5)
+	_check(_lost(foes[0]) + _lost(foes[1]) == 20, "and again 5 tempo later (%d)" % (_lost(foes[0]) + _lost(foes[1])))
+	# Never more than 3.
+	foes[0].shock_stacks = 90
+	r = _play(Card.create_by_id("shock_absorber"), main.player, null, _at(func(): return {"balls": _balls()}))
+	_finish()
+	_check(r["snap"].get("balls") == 3, "never more than 3 balls (%s)" % str(r["snap"].get("balls")))
+	# No Shock about: no balls.
+	_clean()
+	NewCardsF.clear_stats(stats)
+	foes = _field([Vector2i(3, 0)])
+	foes[0].shock_stacks = 9
+	_play(Card.create_by_id("shock_absorber"), main.player)
+	_finish()
+	_check(_balls() == 0, "9 Shock: no ball")
+	# The fight ends: the balls go out.
+	stats.set_meta(NewCardsF.BALLS, 3)
+	NewCardsF.on_battle_end(main)
+	_check(_balls() == 0 and _badge("shock_absorber") == null, "the balls go out when the fight ends")

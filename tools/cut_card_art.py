@@ -589,6 +589,15 @@ SINGLES = {
     # The orc's dropped jaw over his cup and the lady in the doorway, to the
     # Utility window's shape.
     "shocked_attraction": ("card_art_shocked_attraction.webp", (0, 0, 1448, 985)),
+    # The bolt's strike and the four it jumps to, their faces kept.
+    "shared_current": ("card_art_shared_current.webp", (0, 40, 1448, 802)),
+    # The orc held fast, head to bound wrists, to the Utility window's shape.
+    "shock_paralysis": ("card_art_shock_paralysis.webp", (0, 40, 1199, 856)),
+    # A tall painting: her grin on the cable and the tower it runs from.
+    "overload": ("card_art_overload.webp", (0, 90, 1122, 680)),
+    # The mage and his five orbs, the three soldiers they reach, to the
+    # Utility window's shape.
+    "shock_absorber": ("card_art_shock_absorber.webp", (0, 30, 1447, 1015)),
 }
 
 # card_id -> (source, box): a single object to be seen whole (a gem, a
@@ -649,6 +658,10 @@ LETTERBOXED = {
     "m_for_mini": ("card_art_m_for_mini.webp", (0, 0, 1672, 941), 1.47),
     # The iron Shift key, seen whole.
     "shift": ("card_art_shift.webp", (0, 0, 1774, 887), 1.47),
+    # 2026-12-01: the two thrown apart, seen whole (they fill the painting's
+    # edges). The source is the designer's painting with its + and - signs
+    # painted out, as asked (tools/clean_polarization_art.py).
+    "polarization": ("card_art_polarization.webp", (0, 0, 1672, 941), 1.47),
 }
 
 

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="Card" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+card_id = "overload"
+card_name = "Overload"
+description = "Deal 5 damage. For every 5 Shock on the target: +3 damage and +1 tempo, paid after it lands."
+card_type_name = "Spell"
+mana_cost = 10
+damage = 5
+tempo_cost = 1
+base_damage = 5
+is_ranged = true
+range_modifier = 1
+damage_type = 2
+school = 1
+keywords = ["offensive", "spell", "ranged", "enemy"]
+element = "yellow"

@@ -5934,6 +5934,7 @@ func _on_tempo_advanced(global_total: int, amount: int) -> void:
 			tdm.tick_temp_mods(amount)
 	_update_smoke_zones(amount)
 	NewCardsE.on_tempo(self, amount)  # batch E clocks: the Ward, fog, crates, lions
+	NewCardsF.on_tempo(self, amount)  # Shock Absorber's balls of lightning
 	# Bone-arrow skeletons sprint at whatever their quiver's kill left behind.
 	_update_skeletons(amount)
 	# Spirit bows stalk and shoot; budded turrets just shoot.
@@ -6436,6 +6437,7 @@ func _on_all_enemies_defeated() -> void:
 	_clear_specters()
 	_smoke_zones.clear()
 	NewCardsE.on_battle_end(self)  # The Ledger closes, the fog lifts
+	NewCardsF.on_battle_end(self)  # the balls of lightning go out
 	# Bone-arrow skeletons and Draupnir duplicates deliberately survive the
 	# wave — "lives until killed": one cumulative journey, no battle resets.
 	_clear_spirit_bows()
@@ -9310,11 +9312,12 @@ func play_selected_card(target) -> void:
 			tempo_cost += debuff_mgr.get_offensive_tempo_increase()  # Cold: +1 tempo per 10 stacks
 	# Back Pedal: its Steady action costs 2 less tempo as a ranged offensive card.
 	tempo_cost = maxi(0, tempo_cost - NewCardsC.back_pedal_tempo_cut(player, card))
-	# Generator: 1 less tempo for every 5 Shock on the enemy it is aimed at.
-	var shock_tempo: int = mini(tempo_cost, NewCardsF.tempo_cut(card, target))
-	if shock_tempo > 0:
-		tempo_cost -= shock_tempo
-		add_battle_log("%s: -%d tempo (Shock on the target)" % [card.card_name, shock_tempo], Color(1.0, 1.0, 0.3))
+	# The Shock on the enemy aimed at: Generator costs 1 less tempo for every
+	# 5 of it, Overload 1 more (after it lands: its resolve tick stays).
+	var shock_tempo: int = maxi(-tempo_cost, NewCardsF.tempo_delta(card, target))
+	if shock_tempo != 0:
+		tempo_cost += shock_tempo
+		add_battle_log("%s: %+d tempo (Shock on the target)" % [card.card_name, shock_tempo], Color(1.0, 1.0, 0.3))
 	resolve_tick = mini(resolve_tick, tempo_cost)
 
 	# Tighten String: +3 tempo, +6 damage, +6 range, Keen (+20% crit, one roll)
@@ -12955,7 +12958,7 @@ func _apply_card_world_effects_inner(card: Card, target) -> void:
 	if NewCardsE.world_effects(self, card, target, mouse_pos):
 		return
 	# The Shock cards (scripts/cards/new_cards_f.gd): Shocked Attraction's blink.
-	if NewCardsF.world_effects(self, card, target):
+	if NewCardsF.world_effects(self, card, target, mouse_pos):
 		return
 
 	# Slotted-item riders that need the world (ranged pass 1).

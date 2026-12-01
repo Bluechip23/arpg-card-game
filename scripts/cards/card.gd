@@ -288,7 +288,8 @@ const CARD_SLOT_LABELS := {
 	"surprise_pick_up": [CardKeyword.WAND, CardKeyword.BULWARK],
 	"inspiring_whistle": [CardKeyword.WAND, CardKeyword.SWORD, CardKeyword.AXE],
 	# (The Shock cards of 2026-12-01 — Generator, Energizer, Blue Lightning,
-	# Wet Metal, Shocked Attraction — came with no slots: deck only.)
+	# Wet Metal, Shocked Attraction, Polarization, Shared Current, Paralysis,
+	# Overload, Shock Absorber — came with no slots: deck only.)
 }
 
 ## Engrave cards from the sheet: they exist only inside an item slot.
@@ -415,6 +416,8 @@ const CARD_RARITIES := {
 	# The Shock cards (2026-12-01) came with no rarity: Rare until the designer says.
 	"generator": Rarity.RARE, "energizer": Rarity.RARE, "blue_lightning": Rarity.RARE,
 	"wet_metal": Rarity.RARE, "shocked_attraction": Rarity.RARE,
+	"polarization": Rarity.RARE, "shared_current": Rarity.RARE, "shock_paralysis": Rarity.RARE,
+	"overload": Rarity.RARE, "shock_absorber": Rarity.RARE,
 	"cover": Rarity.LEGENDARY, "enchanted_quiver": Rarity.LEGENDARY, "fireball": Rarity.LEGENDARY,
 	"fountain_of_life": Rarity.LEGENDARY, "gift_from_the_phoenix": Rarity.LEGENDARY,
 	"halo": Rarity.LEGENDARY, "harness_lightning": Rarity.LEGENDARY,
@@ -1112,7 +1115,8 @@ func get_effective_range() -> int:
 ## change from the base 5 ("Ranged -2"): their text names the range
 ## (designer, 2026-11-22: Splinter, Territorial Mark).
 const RANGE_SHOWN_ABSOLUTE := {"splinter": true, "territorial_mark": true,
-	"generator": true, "shocked_attraction": true}  # designer, 2026-12-01: "Ranged 3", "Range 3"
+	"generator": true, "shocked_attraction": true,  # designer, 2026-12-01: "Ranged 3", "Range 3"
+	"polarization": true, "shared_current": true, "overload": true}  # "range 4", "range 7", "range 6"
 
 func get_range_display() -> String:
 	# Returns display string for card range keyword
@@ -2697,7 +2701,8 @@ func _execute_card(target, player_stats: PlayerStats = null, deck_manager = null
 			pass  # Effect applied in main._apply_card_world_effects (needs world access)
 		"berserkers_tithe", "internal_sickness", "fan_of_knives", "static_sting", "feint", "cadence", "grit", "spine_release":
 			NewCardsD.execute(self, target, player_stats, deck_manager, buff_mgr, damage_reduction_pct, self_damage_percent)  # sheet batch D
-		"generator", "energizer", "blue_lightning", "wet_metal", "shocked_attraction":
+		"generator", "energizer", "blue_lightning", "wet_metal", "shocked_attraction", \
+		"polarization", "shared_current", "shock_paralysis", "overload", "shock_absorber":
 			NewCardsF.execute(self, target, player_stats, buff_mgr, damage_reduction_pct, self_damage_percent)  # the Shock cards
 		"soul_consumption", "not_so_fast", "spiteful_sting", "pocket_shiv", \
 		"slow_and_steady_wins", "self_admission", "reverse_reverse", "foresight":
@@ -4967,6 +4972,11 @@ const CARD_IDS: Array[String] = [
 	"blue_lightning",
 	"wet_metal",
 	"shocked_attraction",
+	"polarization",
+	"shared_current",
+	"shock_paralysis",
+	"overload",
+	"shock_absorber",
 	"protection_from_alnitak",
 	"balance_of_alnilam",
 	"crack_of_mintaka",

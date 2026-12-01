@@ -395,6 +395,11 @@ const CARD_PAINTINGS := {
 	"blue_lightning": "blue_lightning",
 	"wet_metal": "wet_metal",
 	"shocked_attraction": "shocked_attraction",
+	"polarization": "polarization",
+	"shared_current": "shared_current",
+	"shock_paralysis": "shock_paralysis",
+	"overload": "overload",
+	"shock_absorber": "shock_absorber",
 }
 
 # ---------------------------------------------------------------------------

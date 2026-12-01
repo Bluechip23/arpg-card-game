@@ -494,6 +494,7 @@ func sync_flag_buffs() -> void:
 
 	# New sheet cards, batch E (Ward of Hallow Glass, The Ledger, the Candle, Stoked Pride).
 	NewCardsE.sync_badges(self)
+	NewCardsF.sync_badges(self)  # Shock Absorber's balls of lightning
 	FeverfangCards.sync_badge(self)
 
 func _get_generic(key: String) -> Buff:
