@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="Card" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+card_id = "wet_metal"
+card_name = "Wet Metal"
+description = "Deal 8 damage. If this crits, it deals +2% crit damage for each Shock on the target. Then apply 8 Shock."
+card_type_name = "Spell"
+mana_cost = 100
+damage = 8
+tempo_cost = 2
+base_damage = 8
+is_ranged = true
+damage_type = 2
+school = 1
+keywords = ["offensive", "spell", "ranged", "enemy"]
+element = "yellow"

@@ -577,6 +577,18 @@ SINGLES = {
     "sprinkle_bomb": ("card_art_sprinkle_bomb.webp", (0, 120, 1448, 1008)),
     # The hooded knives in the smoke behind the orc.
     "smoke_bomb": ("card_art_smoke_bomb.webp", (0, 0, 1536, 790)),
+    # 2026-12-01, the Shock cards. A tall painting: the band with her glare,
+    # the generator on her back, the orc and the skeleton either side.
+    "generator": ("card_art_generator.webp", (0, 150, 1122, 740)),
+    # The wizard's snarl, the AA cannon and the bolt into the orc.
+    "energizer": ("card_art_energizer.webp", (0, 40, 1448, 802)),
+    # The blue bolt down the burning tree.
+    "blue_lightning": ("card_art_blue_lightning.webp", (0, 60, 1536, 868)),
+    # The caster's reach, the bolt through the wet pole and the goblin it finds.
+    "wet_metal": ("card_art_wet_metal.webp", (0, 210, 1448, 972)),
+    # The orc's dropped jaw over his cup and the lady in the doorway, to the
+    # Utility window's shape.
+    "shocked_attraction": ("card_art_shocked_attraction.webp", (0, 0, 1448, 985)),
 }
 
 # card_id -> (source, box): a single object to be seen whole (a gem, a

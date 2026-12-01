@@ -9310,6 +9310,11 @@ func play_selected_card(target) -> void:
 			tempo_cost += debuff_mgr.get_offensive_tempo_increase()  # Cold: +1 tempo per 10 stacks
 	# Back Pedal: its Steady action costs 2 less tempo as a ranged offensive card.
 	tempo_cost = maxi(0, tempo_cost - NewCardsC.back_pedal_tempo_cut(player, card))
+	# Generator: 1 less tempo for every 5 Shock on the enemy it is aimed at.
+	var shock_tempo: int = mini(tempo_cost, NewCardsF.tempo_cut(card, target))
+	if shock_tempo > 0:
+		tempo_cost -= shock_tempo
+		add_battle_log("%s: -%d tempo (Shock on the target)" % [card.card_name, shock_tempo], Color(1.0, 1.0, 0.3))
 	resolve_tick = mini(resolve_tick, tempo_cost)
 
 	# Tighten String: +3 tempo, +6 damage, +6 range, Keen (+20% crit, one roll)
@@ -12721,7 +12726,8 @@ func _is_target_in_card_range(card: Card, target) -> bool:
 	var flat_dist := Vector3(diff.x, 0, diff.z).length()
 	var distance_tiles := flat_dist / grid_manager.grid_size
 	if card.is_ranged:
-		return distance_tiles <= _ranged_card_max_range(card) + 0.5  # Small tolerance
+		# (Shocked Attraction reaches further the more Shock the enemy carries.)
+		return distance_tiles <= _ranged_card_max_range(card) + NewCardsF.range_bonus(card, target) + 0.5  # Small tolerance
 	else:
 		# Melee: must be adjacent (within ~1.5 tiles), Reach adds 1 square.
 		# Dragon Skull's "+1 range on ANY offensive card" extends melee reach too
@@ -12947,6 +12953,9 @@ func _apply_card_world_effects_inner(card: Card, target) -> void:
 
 	# New sheet cards, batch E (scripts/cards/new_cards_e.gd).
 	if NewCardsE.world_effects(self, card, target, mouse_pos):
+		return
+	# The Shock cards (scripts/cards/new_cards_f.gd): Shocked Attraction's blink.
+	if NewCardsF.world_effects(self, card, target):
 		return
 
 	# Slotted-item riders that need the world (ranged pass 1).
@@ -14543,7 +14552,7 @@ func _input(event: InputEvent) -> void:
 						var range_type := "ranged" if card.is_ranged else "melee"
 						var dist := _get_distance_to_target(enemy)
 						if card.is_ranged:
-							var max_r := _ranged_card_max_range(card)  # the reach the check used
+							var max_r := _ranged_card_max_range(card) + NewCardsF.range_bonus(card, enemy)  # the reach the check used
 							add_battle_log("Out of range! %s is %d tiles away (max range: %d)" % [enemy.enemy_name, dist, max_r], Color(1.0, 0.4, 0.4))
 						else:
 							add_battle_log("Out of melee range! %s is %d tiles away (need adjacent)" % [enemy.enemy_name, dist], Color(1.0, 0.4, 0.4))

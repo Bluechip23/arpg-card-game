@@ -743,6 +743,12 @@ func compute_play_cost(card: Card, index: int, target = null, debuff_mgr = null,
 		mana_cost -= int(card.get_meta("grounding_discount"))
 		if commit: print("[DECK] Grounding: -%d mana (Shock in range)" % int(card.get_meta("grounding_discount")))
 
+	# Energizer: 1 less mana for each Shock on the enemy it is aimed at.
+	var shock_cut: int = NewCardsF.mana_cut(card, target)
+	if shock_cut > 0:
+		mana_cost -= shock_cut
+		if commit: print("[DECK] Energizer: -%d mana (Shock on the target)" % shock_cut)
+
 	# Percent-mana cards (Wrath of the Sea): the price is a fraction of CURRENT
 	# mana — discounts don't touch it, and the actual spend is recorded on the
 	# card so its damage can read what the sea drank.

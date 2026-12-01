@@ -389,6 +389,12 @@ const CARD_PAINTINGS := {
 	"wraiths_piercer": "wraiths_piercer",
 	"wrath_of_the_sea": "wrath_of_the_sea",
 	"sprinkle_bomb": "sprinkle_bomb",
+	# 2026-12-01: the Shock cards.
+	"generator": "generator",
+	"energizer": "energizer",
+	"blue_lightning": "blue_lightning",
+	"wet_metal": "wet_metal",
+	"shocked_attraction": "shocked_attraction",
 }
 
 # ---------------------------------------------------------------------------
