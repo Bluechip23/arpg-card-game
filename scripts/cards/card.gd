@@ -424,6 +424,9 @@ const CARD_RARITIES := {
 	# The Burn cards (2026-12-01), likewise.
 	"detonate_flames": Rarity.RARE, "flame_thrower": Rarity.RARE, "extinguish": Rarity.RARE,
 	"cauterize_wound": Rarity.RARE, "ash_to_riches": Rarity.RARE,
+	# The Frost cards (2026-12-02), likewise.
+	"frozen_joints": Rarity.RARE, "frost_armor": Rarity.RARE, "frostbitten": Rarity.RARE,
+	"shatter": Rarity.RARE, "sculpture": Rarity.RARE,
 	"wielded_flame_of_anor": Rarity.RARE, "phoenix_whelming": Rarity.RARE, "rolling_flame": Rarity.RARE,
 	"ember": Rarity.BASIC,  # Rolling Flame's token
 	"cover": Rarity.LEGENDARY, "enchanted_quiver": Rarity.LEGENDARY, "fireball": Rarity.LEGENDARY,
@@ -1126,6 +1129,7 @@ func get_effective_range() -> int:
 const RANGE_SHOWN_ABSOLUTE := {"splinter": true, "territorial_mark": true,
 	"generator": true, "shocked_attraction": true,  # designer, 2026-12-01: "Ranged 3", "Range 3"
 	"polarization": true, "shared_current": true, "overload": true, "speed_force": true,
+	"frozen_joints": true, "frost_armor": true, "sculpture": true,  # "range 7", "range 6", "within 2"
 	"extinguish": true}  # "range 3"  # "range 4", "range 7", "range 6"
 
 func get_range_display() -> String:
@@ -2717,6 +2721,10 @@ func _execute_card(target, player_stats: PlayerStats = null, deck_manager = null
 		"detonate_flames", "flame_thrower", "extinguish", "cauterize_wound", "ash_to_riches", \
 		"wielded_flame_of_anor", "phoenix_whelming", "rolling_flame", "ember":
 			pass  # the Burn cards: resolved by main through NewCardsG
+		"frost_armor":
+			_execute_block(player_stats, is_empowered, buff_mgr)  # the Cold and Slow land in main (NewCardsH)
+		"frozen_joints", "frostbitten", "shatter", "sculpture":
+			pass  # the Frost cards: resolved by main through NewCardsH
 		"soul_consumption", "not_so_fast", "spiteful_sting", "pocket_shiv", \
 		"slow_and_steady_wins", "self_admission", "reverse_reverse", "foresight":
 			pass  # sheet batch B: resolved by main through NewCardsB
@@ -5000,6 +5008,11 @@ const CARD_IDS: Array[String] = [
 	"phoenix_whelming",
 	"rolling_flame",
 	"ember",
+	"frozen_joints",
+	"frost_armor",
+	"frostbitten",
+	"shatter",
+	"sculpture",
 	"protection_from_alnitak",
 	"balance_of_alnilam",
 	"crack_of_mintaka",

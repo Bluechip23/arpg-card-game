@@ -601,6 +601,17 @@ SINGLES = {
     # The hooded swordsman drawing the lightning into his raised hand, to the
     # Utility window's shape.
     "speed_force": ("card_art_speed_force.webp", (0, 0, 1448, 985)),
+    # 2026-12-02, the Frost cards. The monk's reach, the ice wall and the
+    # troll's club breaking on it (Defensive window).
+    "frost_armor": ("card_art_frost_armor.webp", (0, 0, 1536, 1024)),
+    # The figure bursting into shards, eyes glowing.
+    "shatter": ("card_art_shatter.webp", (0, 0, 1536, 1024)),
+    # The ice giant, crowned head to fists, the ruins at his feet.
+    "sculpture": ("card_art_sculpture.webp", (0, 0, 1448, 985)),
+    # The goblin teetering on one stiff leg.
+    "frozen_joints": ("card_art_frozen_joints.webp", (0, 0, 1448, 985)),
+    # The ice-fanged maw over the orcs.
+    "frostbitten": ("card_art_frostbitten.webp", (0, 40, 1448, 1025)),
     # 2026-12-01, the Burn cards, all to the Utility window's shape.
     # The goblin on fire and the one scratching his head over the detonator.
     "detonate_flames": ("card_art_detonate_flames.webp", (0, 0, 1536, 1024)),

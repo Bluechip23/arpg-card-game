@@ -5965,6 +5965,7 @@ func _on_tempo_advanced(global_total: int, amount: int) -> void:
 	NewCardsE.on_tempo(self, amount)  # batch E clocks: the Ward, fog, crates, lions
 	NewCardsF.on_tempo(self, amount)  # Shock Absorber's balls of lightning
 	NewCardsG.on_tempo(self, amount)  # Rolling Flame's 25 tempo
+	NewCardsH.on_tempo(self, amount)  # Frostbitten's clock, the ice sculptures' snowballs
 	# Bone-arrow skeletons sprint at whatever their quiver's kill left behind.
 	_update_skeletons(amount)
 	# Spirit bows stalk and shoot; budded turrets just shoot.
@@ -6145,6 +6146,7 @@ func _on_enemy_spawned_connect_debuffs(enemy: Enemy) -> void:
 	enemy.attacked_player.connect(_on_enemy_attacked_player)
 	enemy.attacking_player.connect(_on_enemy_attacking_player)
 	enemy.action_fired.connect(_elog_on_action_fired)
+	enemy.action_fired.connect(NewCardsH.on_enemy_action.bind(self))  # the ice sculpture's chill
 	enemy.action_finished.connect(_elog_on_action_finished)
 	enemy.swing_started.connect(_on_enemy_swing_started)
 	enemy.hit_landed.connect(_elog_on_hit)
@@ -13009,6 +13011,9 @@ func _apply_card_world_effects_inner(card: Card, target) -> void:
 		return
 	# The Burn cards (scripts/cards/new_cards_g.gd).
 	if NewCardsG.world_effects(self, card, target):
+		return
+	# The Frost cards (scripts/cards/new_cards_h.gd).
+	if NewCardsH.world_effects(self, card, target, mouse_pos):
 		return
 
 	# Slotted-item riders that need the world (ranged pass 1).

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="Card" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+card_id = "frozen_joints"
+card_name = "Frozen Joints"
+description = "Apply 5 Weaken and 5 Cold."
+card_type = 2
+card_type_name = "Utility"
+mana_cost = 75
+tempo_cost = 5
+is_ranged = true
+range_modifier = 2
+keywords = ["utility", "ranged", "enemy"]
+element = "blue"
