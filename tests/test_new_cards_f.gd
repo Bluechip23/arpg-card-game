@@ -52,6 +52,7 @@ func _run() -> void:
 	_test_paralysis()
 	_test_overload()
 	_test_shock_absorber()
+	_test_speed_force()
 	print("=== %d failure(s) ===" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -256,7 +257,8 @@ func _test_taxonomy() -> void:
 	for cid in NewCardsF.CARD_IDS:
 		_check(Card.CARD_IDS.has(cid) and Card.create_by_id(cid) != null, "%s is in the catalogue" % cid)
 		_check(SkillIconArt.CARD_PAINTINGS.has(cid) and ResourceLoader.exists(SkillIconArt.CARD_ART_DIR + cid + ".png"), "%s has its painting" % cid)
-	for cid in ["polarization", "shock_paralysis", "shock_absorber"]:
+	_check(Card.create_by_id("speed_force").get_range_display() == "Ranged 6", "Speed Force: Ranged 6")
+	for cid in ["polarization", "shock_paralysis", "shock_absorber", "speed_force"]:
 		var u := Card.create_by_id(cid)
 		_check(u.card_type == Card.CardType.UTILITY and not u.is_offensive() and u.school != Card.CardSchool.SPELL, "%s: a utility" % cid)
 	_check(Card.create_by_id("polarization").get_range_display() == "Ranged 4", "Polarization: Ranged 4")
@@ -641,3 +643,54 @@ func _test_shock_absorber() -> void:
 	var hp: int = foes[0].current_health
 	_tempo(10)
 	_check(foes[0].current_health == hp, "…and strike no more")
+
+# ---------------------------------------------------------------- Speed Force
+
+## Play Berserker's Tithe (Glut 10) on `foe`; the Glut standing as it resolves.
+func _glut_of_tithe(foe) -> int:
+	main.glut_tempo_remaining = 0
+	var r := _play(Card.create_by_id("berserkers_tithe"), foe, null, func(): return {"glut": main.glut_tempo_remaining})
+	_finish()
+	main.glut_tempo_remaining = 0
+	return int(r["snap"].get("glut", -1))
+
+func _test_speed_force() -> void:
+	print("-- Speed Force --")
+	_clean()
+	NewCardsF.clear_stats(stats)
+	var foes: Array = _field([Vector2i(1, 0), Vector2i(6, 0)])
+	var plain: int = _glut_of_tithe(foes[0])
+	_check(plain >= 10, "(a Glut 10 card leaves its Glut: %d with its own ticks)" % plain)
+	foes[1].shock_stacks = 14
+	var r := _play(Card.create_by_id("speed_force"), foes[1], null, func(): return {"shock": foes[1].shock_stacks})
+	var t := _finish()
+	_check(r["played"] and r["mana"] == 20 and t == 0, "20 mana and no tempo, at range 6 (%d mana, %d tempo)" % [r["mana"], t])
+	_check(r["snap"].get("shock") == 0, "the enemy's Shock is absorbed")
+	_check(int(stats.get_meta(NewCardsF.GLUT_IGNORE, 0)) == 4, "14 Shock: 4 tempo off the next Glut (%d)" % int(stats.get_meta(NewCardsF.GLUT_IGNORE, 0)))
+	var badge = _badge("speed_force")
+	_check(badge != null and badge.stacks == 4, "a badge shows it")
+	# A card without Glut leaves it waiting.
+	_play(Card.create_by_id("generator"), foes[0])
+	_finish()
+	_check(int(stats.get_meta(NewCardsF.GLUT_IGNORE, 0)) == 4, "a card with no Glut does not use it")
+	var cut: int = _glut_of_tithe(foes[0])
+	_check(cut == plain - 4, "the next Glut is 4 tempo shorter (%d, was %d)" % [cut, plain])
+	_check(not stats.has_meta(NewCardsF.GLUT_IGNORE) and _badge("speed_force") == null, "…and it is spent")
+	_check(_glut_of_tithe(foes[0]) == plain, "the Glut after that is whole again")
+	# Enough Shock: no Glut at all.
+	foes[1].shock_stacks = 45
+	_play(Card.create_by_id("speed_force"), foes[1])
+	_finish()
+	_check(_glut_of_tithe(foes[0]) == 0, "45 Shock: a Glut 10 is ignored outright")
+	_check(not stats.has_meta(NewCardsF.GLUT_IGNORE), "what was left over does not carry to another Glut")
+	# Two casts add up; under 3 Shock nothing is banked.
+	foes[1].shock_stacks = 6
+	_play(Card.create_by_id("speed_force"), foes[1])
+	_finish()
+	foes[1].shock_stacks = 2
+	_play(Card.create_by_id("speed_force"), foes[1])
+	_finish()
+	_check(int(stats.get_meta(NewCardsF.GLUT_IGNORE, 0)) == 2 and foes[1].shock_stacks == 0, "6 then 2 Shock: 2 tempo banked, both absorbed")
+	foes = _field([Vector2i(7, 0)])
+	_check(not main._is_target_in_card_range(Card.create_by_id("speed_force"), foes[0]), "an enemy 7 away is out of reach")
+	NewCardsF.clear_stats(stats)

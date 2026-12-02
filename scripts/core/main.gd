@@ -10028,10 +10028,15 @@ func _resolve_queued_card(resolved_card: Card) -> void:
 		var glut_play_left: int = 0
 		if tempo_manager:
 			glut_play_left = tempo_manager._owner_busy_ticks(0) + (1 if tempo_manager.resolving_in_tick else 0)
-		glut_tempo_remaining = card.glut_tempo + maxi(0, glut_play_left)
-		add_battle_log("Glutted for %d tempo! Cannot play cards." % card.glut_tempo, Color(1.0, 0.4, 0.4))
-		print("[MAIN] Glut activated: %d tempo lockout (%d with the play's own %d ticks left)" % [card.glut_tempo, glut_tempo_remaining, glut_play_left])
-		progression_triggers._trigger_skill_tree_stephen_on_glut(card.glut_tempo)
+		# Speed Force: the Shock it absorbed takes tempo off this Glut.
+		var glut_now: int = card.glut_tempo - NewCardsF.spend_glut_ignore(player, card.glut_tempo)
+		if glut_now < card.glut_tempo:
+			add_battle_log("Speed Force: %d of %s's Glut %d ignored." % [card.glut_tempo - glut_now, card.card_name, card.glut_tempo], Color(1.0, 1.0, 0.3))
+		if glut_now > 0:
+			glut_tempo_remaining = glut_now + maxi(0, glut_play_left)
+			add_battle_log("Glutted for %d tempo! Cannot play cards." % glut_now, Color(1.0, 0.4, 0.4))
+			print("[MAIN] Glut activated: %d tempo lockout (%d with the play's own %d ticks left)" % [glut_now, glut_tempo_remaining, glut_play_left])
+			progression_triggers._trigger_skill_tree_stephen_on_glut(glut_now)
 
 	# Queue entry already removed above — no further cleanup needed
 
