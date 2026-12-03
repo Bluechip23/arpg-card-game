@@ -617,6 +617,11 @@ SINGLES = {
     # The kneeling man's soul drawn out into the collector's lantern, its
     # eyes in the dark behind (the Soul Collector's Release Soul).
     "release_soul": ("card_art_release_soul.webp", (0, 0, 1536, 1024)),
+    # The thrown dagger whirling at the fleeing horde (Whirling Weapon, the
+    # Instant Composed Response makes; its id is `composed_reaction`).
+    "composed_reaction": ("card_art_composed_reaction.webp", (0, 60, 1448, 1045)),
+    # The candle waving over the fence and the mower's thumbs-up.
+    "the_lights_favor": ("card_art_the_lights_favor.webp", (0, 0, 1536, 1024)),
     # 2026-12-02, the Frost cards. The monk's reach, the ice wall and the
     # troll's club breaking on it (Defensive window).
     "frost_armor": ("card_art_frost_armor.webp", (0, 0, 1536, 1024)),

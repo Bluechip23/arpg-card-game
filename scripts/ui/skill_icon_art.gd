@@ -414,6 +414,8 @@ const CARD_PAINTINGS := {
 	"slow_and_steady_wins": "slow_and_steady_wins",
 	"paralysis": "paralysis",   # Webbed
 	"release_soul": "release_soul",
+	"composed_reaction": "composed_reaction",   # Whirling Weapon
+	"the_lights_favor": "the_lights_favor",
 	"frozen_joints": "frozen_joints",
 	"frost_armor": "frost_armor",
 	"frostbitten": "frostbitten",
