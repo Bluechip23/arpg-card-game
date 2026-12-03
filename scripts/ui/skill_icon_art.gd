@@ -407,6 +407,12 @@ const CARD_PAINTINGS := {
 	"extinguish": "extinguish",
 	"cauterize_wound": "cauterize_wound",
 	"ash_to_riches": "ash_to_riches",
+	# 2026-12-03: paintings for older cards.
+	"lead_arrow": "lead_arrow",
+	"draw": "draw",
+	"infest": "infest",
+	"slow_and_steady_wins": "slow_and_steady_wins",
+	"paralysis": "paralysis",   # Webbed
 	"frozen_joints": "frozen_joints",
 	"frost_armor": "frost_armor",
 	"frostbitten": "frostbitten",
