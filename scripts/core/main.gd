@@ -2212,6 +2212,7 @@ func _setup_stat_bars() -> void:
 	var hp_pair := _create_stat_bar_with_label(stat_container, "HPBar", "hp")
 	_hp_bar = hp_pair[0]
 	_hp_bar_label = hp_pair[1]
+	_setup_temp_hp_layer()
 	_setup_armor_shield()
 
 	var un_pair := _create_stat_bar_with_label(stat_container, "UnerringBar", "unerring")
@@ -2352,6 +2353,76 @@ func _update_mana_regen_indicator() -> void:
 	var stats := player.get_stats()
 	if stats:
 		_mana_regen_drop_label.text = "%d" % stats.get_tempo_until_mana_regen()
+
+## Temp HP on the health bar (designer, 2026-12-03): a light-pink fill
+## under the health fill reaching current + temp health, so the bar extends
+## past your health by the temp health. When current + temp is more than max
+## the whole bar is scaled to it. The pink fill is the bar's own fill art
+## recoloured light pink (its shading kept, lightly), and the track moves
+## under it.
+const TEMP_HP_PINK := Color(1.0, 0.72, 0.84)
+var _temp_hp_bar: TextureProgressBar = null
+
+func _setup_temp_hp_layer() -> void:
+	if not (_hp_bar is TextureProgressBar):
+		return
+	var hp := _hp_bar as TextureProgressBar
+	var pink := TextureProgressBar.new()
+	pink.name = "TempHPBar"
+	pink.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pink.texture_under = hp.texture_under
+	pink.texture_progress = _pinked(hp.texture_progress)
+	pink.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pink.fill_mode = hp.fill_mode
+	pink.max_value = 100
+	pink.value = 0
+	pink.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hp.get_parent().add_child(pink)
+	hp.get_parent().move_child(pink, hp.get_index())  # beneath the health fill
+	hp.texture_under = null  # the track is drawn once, under the pink
+	_temp_hp_bar = pink
+
+## The fill art in light pink: each texel's brightness, its alpha kept.
+static func _pinked(tex: Texture2D) -> Texture2D:
+	if tex == null:
+		return null
+	var img := tex.get_image()
+	if img == null:
+		return tex
+	img = img.duplicate()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	for y in range(img.get_height()):
+		for x in range(img.get_width()):
+			var c := img.get_pixel(x, y)
+			# Light throughout: the art's shading only moves it between 80%
+			# and 100% of the pink, so the dark red fill reads light pink.
+			var lum: float = clampf(maxf(c.r, maxf(c.g, c.b)) * 1.4, 0.0, 1.0)
+			var k: float = lerpf(0.8, 1.0, lum)
+			img.set_pixel(x, y, Color(TEMP_HP_PINK.r * k, TEMP_HP_PINK.g * k, TEMP_HP_PINK.b * k, c.a))
+	return ImageTexture.create_from_image(img)
+
+## Health, temp health and max on the bar and its label.
+func _draw_hp_bar(current: int, max_hp: int) -> void:
+	var temp: int = 0
+	var st = player.get_stats() if player else null
+	if st:
+		temp = maxi(0, int(st.current_temp_health))
+	var scale: int = maxi(max_hp, current + temp)
+	if _hp_bar:
+		_hp_bar.max_value = scale
+		_hp_bar.value = current
+	if _temp_hp_bar:
+		_temp_hp_bar.max_value = scale
+		_temp_hp_bar.value = current + temp
+		_temp_hp_bar.visible = temp > 0
+	if _hp_bar_label:
+		var pct := int(float(current) / float(max_hp) * 100.0) if max_hp > 0 else 0
+		if temp > 0:
+			_hp_bar_label.text = "%d +%d/%d (%d%%)" % [current, temp, max_hp, pct]  # the + is the temp health
+		else:
+			_hp_bar_label.text = "%d/%d (%d%%)" % [current, max_hp, pct]
 
 func _setup_armor_shield() -> void:
 	## The designer's vine-hung shield right of the HP bar, showing armour.
@@ -6944,12 +7015,7 @@ func _on_turn_ended(turn_number: int) -> void:
 
 func _on_player_health_changed(current: int, max_hp: int) -> void:
 	_update_passive_display_ui()
-	if _hp_bar:
-		_hp_bar.max_value = max_hp
-		_hp_bar.value = current
-	if _hp_bar_label:
-		var pct := int(float(current) / float(max_hp) * 100.0) if max_hp > 0 else 0
-		_hp_bar_label.text = "%d/%d (%d%%)" % [current, max_hp, pct]
+	_draw_hp_bar(current, max_hp)
 
 	# Trigger instant reaction cards when HP DROPS below 50% — the crossing,
 	# not every change while already low.
