@@ -2122,32 +2122,31 @@ func _close_card_slot_panel() -> void:
 	_card_slot_panel = null
 	_card_slot_item = null
 
+## The item's stat lines. An item in the off hand shows its numbers with the
+## off-hand modifier applied (designer, 2026-12-03): -10% for everyone,
+## +10% in Stephen's empowered off hand — the same numbers Inventory gives
+## the character (ItemData.get_effective_stats, off_hand_amount), under a
+## line saying so.
 func _build_item_stats_text(item: ItemData) -> String:
 	var lines: Array[String] = []
-	if item.strength_bonus != 0:
-		lines.append("+%d Strength" % item.strength_bonus if item.strength_bonus > 0 else "%d Strength" % item.strength_bonus)
-	if item.dexterity_bonus != 0:
-		lines.append("+%d Dexterity" % item.dexterity_bonus if item.dexterity_bonus > 0 else "%d Dexterity" % item.dexterity_bonus)
-	if item.intelligence_bonus != 0:
-		lines.append("+%d Intelligence" % item.intelligence_bonus if item.intelligence_bonus > 0 else "%d Intelligence" % item.intelligence_bonus)
-	if item.wisdom_bonus != 0:
-		lines.append("+%d Wisdom" % item.wisdom_bonus if item.wisdom_bonus > 0 else "%d Wisdom" % item.wisdom_bonus)
-	if item.determination_bonus != 0:
-		lines.append("+%d Determination" % item.determination_bonus if item.determination_bonus > 0 else "%d Determination" % item.determination_bonus)
-	if item.agility_bonus != 0:
-		lines.append("+%d Agility" % item.agility_bonus if item.agility_bonus > 0 else "%d Agility" % item.agility_bonus)
-	if item.health_bonus != 0:
-		lines.append("+%d Health" % item.health_bonus if item.health_bonus > 0 else "%d Health" % item.health_bonus)
-	if item.mana_bonus != 0:
-		lines.append("+%d Mana" % item.mana_bonus if item.mana_bonus > 0 else "%d Mana" % item.mana_bonus)
-	if item.armor_bonus != 0:
-		lines.append("+%d Armor" % item.armor_bonus if item.armor_bonus > 0 else "%d Armor" % item.armor_bonus)
+	var scale: float = item.off_hand_scale if item.is_in_off_hand else 1.0
+	var off: bool = not is_equal_approx(scale, 1.0)
+	var eff: Dictionary = item.get_effective_stats(off, scale)
+	if off:
+		lines.append("In your off hand: %+d%% (shown below)" % roundi((scale - 1.0) * 100.0))
+	for row in [["strength_bonus", "Strength"], ["dexterity_bonus", "Dexterity"],
+			["intelligence_bonus", "Intelligence"], ["wisdom_bonus", "Wisdom"],
+			["determination_bonus", "Determination"], ["agility_bonus", "Agility"],
+			["health_bonus", "Health"], ["mana_bonus", "Mana"], ["armor_bonus", "Armor"]]:
+		var v: int = int(eff[row[0]])
+		if int(item.get(row[0])) != 0:
+			lines.append("%+d %s" % [v, row[1]])
 	if item.unerring_cap_bonus != 0:
-		lines.append("%+d Unerring cap" % item.unerring_cap_bonus)
+		lines.append("%+d Unerring cap" % ItemData.off_hand_amount(item.unerring_cap_bonus, scale))
 	if item.hand_size_bonus != 0:
-		lines.append("+%d Hand Size" % item.hand_size_bonus)
+		lines.append("+%d Hand Size" % ItemData.off_hand_amount(item.hand_size_bonus, scale))
 	if item.weapon_damage > 0:
-		lines.append("%d Weapon Damage" % item.weapon_damage)
+		lines.append("%d Weapon Damage" % int(eff["weapon_damage"]))
 	if item.weight > 0:
 		lines.append("Weight: %d" % item.weight)
 	return "\n".join(lines)
