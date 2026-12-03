@@ -73,6 +73,13 @@ func setup(gm: GridManager, spawn_pos: Vector3, hp: int, summon_kind := "skeleto
 			unerring_cap = int(summoner_int / 2)
 			unerring_armor = unerring_cap
 			from_card = true
+		"ice_sculpture":
+			# Sculpture's ice sculpture (NewCardsH): it never moves or bites;
+			# its snowballs and its chill are thrown from main's tempo tick.
+			display_name = "Ice Sculpture"
+			base_attack = 0
+			move_steps = 0
+			from_card = true
 		"pride_lion":
 			# Stoked Pride's lion (NewCardsE): no attack, and it does not march
 			# with the summoner — it keeps to the ally it guards.
@@ -96,11 +103,28 @@ func _build_visuals() -> void:
 			_build_figure("shadow_hound")    # the designer's board (2026-10-28)
 		"battle_turtle":
 			_build_figure("battle_turtle")   # the designer's board (2026-10-28)
+		"ice_sculpture":
+			_build_sculpture()
 		"pride_lion":
 			_build_figure("sabertooth")      # the packs' big cat: they hold no lion (docs/new_cards/E.md)
 		_:
 			_build_figure("summon_skeleton") # the designer's summon skeleton board (2026-10-27)
 	_build_health_label(1.7, Color(0.85, 0.9, 0.8))
+
+## Sculpture's body: the winter pack's snowman (CraftpixProps
+## `winter_snowman`, the designer's winter board) standing on its tile, at
+## the size the props draw it. A still figure: it has no walk or swing.
+func _build_sculpture() -> void:
+	var tex := load("res://assets/textures/props/boards/winter_snowman_1.png") as Texture2D
+	var spr := Sprite3D.new()
+	spr.texture = tex
+	spr.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	spr.centered = true
+	spr.offset = Vector2(0, tex.get_height() * 0.5) if tex else Vector2.ZERO
+	spr.pixel_size = 1.3 / float(tex.get_height()) if tex else 0.02   # about a hero's height
+	spr.position = Vector3(0, CameraView.SPRITE_LIFT, 0)
+	add_child(spr)
 
 ## Battle Turtle: the armor soaks the hit first.
 func _absorb(amount: int) -> int:

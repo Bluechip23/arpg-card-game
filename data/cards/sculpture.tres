@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Card" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+card_id = "sculpture"
+card_name = "Sculpture"
+description = "Summon an ice sculpture (45 health) on a tile within 2 squares. Every 5 tempo it throws a snowball at an enemy for 5 + 30% of your INT. An enemy that acts within 2 squares of it gains 3 Cold."
+card_type = 2
+card_type_name = "Utility"
+mana_cost = 140
+tempo_cost = 7
+is_ranged = true
+range_modifier = -3
+target_types = ["point"]
+keywords = ["utility", "ranged", "point"]
+element = "blue"

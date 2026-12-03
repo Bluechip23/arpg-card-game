@@ -601,6 +601,38 @@ SINGLES = {
     # The hooded swordsman drawing the lightning into his raised hand, to the
     # Utility window's shape.
     "speed_force": ("card_art_speed_force.webp", (0, 0, 1448, 985)),
+    # 2026-12-03, art for older cards. The archer's draw down the arrow at
+    # the goblin (Attack window).
+    "lead_arrow": ("card_art_lead_arrow.webp", (0, 150, 1536, 958)),
+    # The boy knight's grin over his dragon drawing (Utility window).
+    "draw": ("card_art_draw.webp", (0, 0, 1536, 1024)),
+    # The plague rat on the swollen back of the screaming man (the Rat
+    # King's Infest).
+    "infest": ("card_art_infest.webp", (0, 0, 1448, 985)),
+    # The tortoise's rock and the hare's scissors (Spell window).
+    "slow_and_steady_wins": ("card_art_slow_and_steady_wins.webp", (0, 230, 1536, 950)),
+    # The webbed man and the shopper's grin (the Crypt Crawler's Webbed;
+    # its id is still `paralysis`).
+    "paralysis": ("card_art_paralysis.webp", (0, 0, 1536, 1024)),
+    # The kneeling man's soul drawn out into the collector's lantern, its
+    # eyes in the dark behind (the Soul Collector's Release Soul).
+    "release_soul": ("card_art_release_soul.webp", (0, 0, 1536, 1024)),
+    # The thrown dagger whirling at the fleeing horde (Whirling Weapon, the
+    # Instant Composed Response makes; its id is `composed_reaction`).
+    "composed_reaction": ("card_art_composed_reaction.webp", (0, 60, 1448, 1045)),
+    # The candle waving over the fence and the mower's thumbs-up.
+    "the_lights_favor": ("card_art_the_lights_favor.webp", (0, 0, 1536, 1024)),
+    # 2026-12-02, the Frost cards. The monk's reach, the ice wall and the
+    # troll's club breaking on it (Defensive window).
+    "frost_armor": ("card_art_frost_armor.webp", (0, 0, 1536, 1024)),
+    # The figure bursting into shards, eyes glowing.
+    "shatter": ("card_art_shatter.webp", (0, 0, 1536, 1024)),
+    # The ice giant, crowned head to fists, the ruins at his feet.
+    "sculpture": ("card_art_sculpture.webp", (0, 0, 1448, 985)),
+    # The goblin teetering on one stiff leg.
+    "frozen_joints": ("card_art_frozen_joints.webp", (0, 0, 1448, 985)),
+    # The ice-fanged maw over the orcs.
+    "frostbitten": ("card_art_frostbitten.webp", (0, 40, 1448, 1025)),
     # 2026-12-01, the Burn cards, all to the Utility window's shape.
     # The goblin on fire and the one scratching his head over the detonator.
     "detonate_flames": ("card_art_detonate_flames.webp", (0, 0, 1536, 1024)),

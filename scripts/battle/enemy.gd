@@ -2300,7 +2300,7 @@ func _execute_now(action: Dictionary, player_node: Node3D) -> bool:
 func _cold_offense() -> void:
 	if cold_stacks <= 0 or is_dead:
 		return
-	var bite: int = Debuff.cold_offense_damage(cold_stacks)
+	var bite: int = NewCardsH.cold_bite(self, Debuff.cold_offense_damage(cold_stacks))  # Frostbitten: +30%
 	var left: int = maxi(0, cold_stacks - Debuff.COLD_SHED_PER_OFFENSE)
 	cold_stacks = left
 	if left <= 0:
@@ -8216,6 +8216,7 @@ func get_active_effects() -> Array[Dictionary]:
 		effects.append({"name": "Burn", "color": Color(1.0, 0.5, 0.0), "stacks": burn_stacks})
 	if cold_stacks > 0:
 		effects.append({"name": "Cold", "color": Color(0.4, 0.7, 1.0), "stacks": cold_stacks})
+	NewCardsH.status_effects(self, effects)  # Frostbitten
 	if poison_stacks > 0:
 		effects.append({"name": "Poison", "color": Color(0.2, 0.8, 0.2), "stacks": poison_stacks})
 	if shock_stacks > 0:

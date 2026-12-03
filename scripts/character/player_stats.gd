@@ -1784,6 +1784,7 @@ func process_turn(debuff_mgr = null, buff_mgr = null) -> void:
 			current_temp_health = 0
 			temp_health_tempo_remaining = 0
 			print("[STATS] Temp HP expired")
+			health_changed.emit(current_health, max_health)  # the HUD's pink part goes
 			if _crossed_threshold(old_pct, get_health_percent()):
 				recalculate_derived_stats()
 
@@ -2005,6 +2006,7 @@ func take_damage(amount: int, debuff_mgr = null, buff_mgr = null, damage_type: i
 			remaining -= current_temp_health
 			current_temp_health = 0
 			print("[STATS] Temp HP broke! %d damage passes through" % remaining)
+		health_changed.emit(current_health, max_health)  # the HUD's pink part shrinks
 
 	# Arcane Blood: mana soaks half of what would hit health (health keeps the
 	# odd point) at the standing 10-mana-per-1-damage exchange rate. If mana
@@ -2373,6 +2375,9 @@ func add_temp_health(amount: int, duration_tempo: int) -> void:
 	current_temp_health += amount
 	temp_health_tempo_remaining = max(temp_health_tempo_remaining, duration_tempo)
 	print("[STATS] Gained %d temp HP (duration: %d tempo)! Temp HP: %d" % [amount, duration_tempo, current_temp_health])
+	# The HUD draws temp HP on the health bar: tell it (nothing else changed
+	# health, so nothing announced it before and the bar never showed it).
+	health_changed.emit(current_health, max_health)
 	if _crossed_threshold(old_pct, get_health_percent()):
 		recalculate_derived_stats()
 

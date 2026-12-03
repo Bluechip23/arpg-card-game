@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="Card" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+card_id = "shatter"
+card_name = "Shatter"
+description = "Remove all Cold from an enemy. For each Cold removed, strip 1 of its armor and give 1 Cold to a random enemy within 4 squares of it. Then apply 4 Vulnerable to it."
+card_type = 2
+card_type_name = "Utility"
+mana_cost = 100
+tempo_cost = 5
+resolve_tick = 3
+is_ranged = true
+keywords = ["utility", "ranged", "enemy"]
+element = "blue"
