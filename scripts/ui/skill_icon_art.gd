@@ -413,6 +413,7 @@ const CARD_PAINTINGS := {
 	"infest": "infest",
 	"slow_and_steady_wins": "slow_and_steady_wins",
 	"paralysis": "paralysis",   # Webbed
+	"release_soul": "release_soul",
 	"frozen_joints": "frozen_joints",
 	"frost_armor": "frost_armor",
 	"frostbitten": "frostbitten",

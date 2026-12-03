@@ -614,6 +614,9 @@ SINGLES = {
     # The webbed man and the shopper's grin (the Crypt Crawler's Webbed;
     # its id is still `paralysis`).
     "paralysis": ("card_art_paralysis.webp", (0, 0, 1536, 1024)),
+    # The kneeling man's soul drawn out into the collector's lantern, its
+    # eyes in the dark behind (the Soul Collector's Release Soul).
+    "release_soul": ("card_art_release_soul.webp", (0, 0, 1536, 1024)),
     # 2026-12-02, the Frost cards. The monk's reach, the ice wall and the
     # troll's club breaking on it (Defensive window).
     "frost_armor": ("card_art_frost_armor.webp", (0, 0, 1536, 1024)),
