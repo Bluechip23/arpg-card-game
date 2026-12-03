@@ -528,13 +528,19 @@ const BOARD_NODE_SCALE := 1.3
 ## How far in from the painting's edge an archetype's corner name sits, in
 ## painting pixels: inside the gilt frame and its corner ornaments.
 const BOARD_CORNER_INSET := Vector2(70, 52)
-## How far "cover" may enlarge the painting past "contain" (the gilt frame
-## crops a little; the corner scenes and the centre always show).
-const BOARD_MAX_COVER := 1.06
-## The board's rect on the screen: the panel under the tab bar.
-const BOARD_MARGIN_SIDE := 16.0
-const BOARD_MARGIN_TOP := 76.0
-const BOARD_MARGIN_BOTTOM := 16.0
+## The board fills the whole screen behind the title, tabs and Close, as the
+## Sphere Grid's and the Stats tab's paintings do (designer, 2026-12-03: it
+## was boxed under the tab bar, smaller than the other tabs): it covers the
+## screen, cropping an edge rather than leaving a band — up to
+## BOARD_MAX_COVER past "contain", which fills 16:9 (1.13) and 16:10 (1.25)
+## screens edge to edge; only an unusual window (near-square) keeps a band,
+## rather than cropping the corner scenes away.
+const BOARD_MAX_COVER := 1.3
+const BOARD_MARGIN_SIDE := 0.0
+const BOARD_MARGIN_TOP := 0.0
+const BOARD_MARGIN_BOTTOM := 0.0
+## The top corner names sit below the tab bar and Close (their foot is 72).
+const BOARD_NAMES_TOP := 82.0
 
 ## The board definition for this tree's hero, or {} (lane table) — also {}
 ## when the board doesn't place every archetype the tree has.
@@ -582,9 +588,10 @@ func _ensure_board_view() -> void:
 	_board_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_board_view.theme = EmeraldTheme.get_theme()
 	add_child(_board_view)
-	# Drawn where the lane table would be: over the panel, under nothing else
-	# (the title, tab bar and close button sit above the board's rect).
-	move_child(_board_view, scroll_container.get_index())
+	# Right over the panel's background and under everything else: the board
+	# fills the screen, so the title, the points, the tab bar and Close are
+	# all drawn over it.
+	move_child(_board_view, panel.get_index() + 1)
 	get_viewport().size_changed.connect(_on_board_viewport_resized)
 
 func _on_board_viewport_resized() -> void:
@@ -690,11 +697,13 @@ func _build_board_triangle(board: Dictionary, lane: Dictionary, lanes: Array, k:
 		plate.content_margin_left = 4.0
 		plate.content_margin_right = 4.0
 		rank.add_theme_stylebox_override("normal", plate)
+		tri.add_child(box)
+		box.position = centres[stage] - Vector2(node_d, node_d) * 0.5
+		# Measured in the tree, where the board's theme font applies (measured
+		# before, the plate grew afterwards and sat off-centre).
 		var rsize: Vector2 = rank.get_combined_minimum_size()
 		rank.size = rsize
 		rank.position = Vector2((node_d - rsize.x) * 0.5, node_d - rsize.y * 0.5)
-		tri.add_child(box)
-		box.position = centres[stage] - Vector2(node_d, node_d) * 0.5
 		box.size = Vector2(node_d, node_d)
 
 	# The archetype's name in its scene's outer corner: the quarter of the
@@ -702,6 +711,7 @@ func _build_board_triangle(board: Dictionary, lane: Dictionary, lanes: Array, k:
 	# when "cover" crops the painting's edge).
 	var title := _board_label(arch, _board_font(22, k, 14), lane_color.lightened(0.15))
 	title.name = "ArchetypeLabel"
+	tri.add_child(title)   # measured in the tree, with the board's theme font
 	var tsize: Vector2 = title.get_combined_minimum_size()
 	var bsize: Vector2 = board["size"]
 	var anchor: Vector2 = spec["anchor"]
@@ -711,10 +721,11 @@ func _build_board_triangle(board: Dictionary, lane: Dictionary, lanes: Array, k:
 	var inset: Vector2 = BOARD_CORNER_INSET * k
 	var x: float = shown.position.x + inset.x if left else shown.end.x - inset.x - tsize.x
 	var y: float = shown.position.y + inset.y if top else shown.end.y - inset.y - tsize.y
+	if top:
+		y = maxf(y, BOARD_NAMES_TOP)  # clear of the tab bar and Close over the painting
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if left else HORIZONTAL_ALIGNMENT_RIGHT
 	title.position = Vector2(x, y)
 	title.size = tsize
-	tri.add_child(title)
 
 ## Total points invested in a lane (shown on its name plate).
 func _lane_points(lane: Dictionary) -> int:
