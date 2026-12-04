@@ -37,6 +37,7 @@ DARK_FOR = {
 }
 GROUND_SEEDS = {     # (x, y) in the source: enclosed ground the border can't reach
     "locked": [(620, 330)],  # the opening inside the shackle
+    "steady": [(250, 380)],  # between the legs, above the plank
 }
 # Flat-ground pixel art: a solid backdrop (not black) with no glow, and black
 # outlines darker than the backdrop, which a brightness key would eat. Ground
@@ -44,6 +45,18 @@ GROUND_SEEDS = {     # (x, y) in the source: enclosed ground the border can't re
 FLAT = {"polymorph", "armor_break", "lost_in_the_labyrinth", "frostbitten", "demonic_rage",
         "marvolos_misunderstanding"}
 FLAT_TOL = 5    # their backdrops vary by <= 3; the outlines differ by >= 9
+# Rectangles (left, top, right, bottom; source px, measured) painted over
+# with the ground before keying: slivers of a neighbouring icon caught in a
+# screenshot crop.
+BLANK = {
+    "focused": [(0, 0, 20, 724)],
+    "steady": [(0, 0, 22, 724)],
+    "morphine": [(0, 0, 18, 724)],
+    "might": [(0, 90, 75, 300)],  # a curl of the next icon; the fist starts at x~105
+}
+CREVICE_FOR = {    # per-source CREVICE (in REF_SIZE px), where dark clothing
+    "steady": 7,   # meets the pure-black ground through the outline
+}
 REF_SIZE = 1254  # source size the pixel distances below are measured at
 GLOW = 28       # on a black ground: the glow reaches no deeper than this (source px)
 GAIN = 2.0      # on a black ground: glow alpha is at least brightness x GAIN ...
@@ -129,7 +142,8 @@ def _unflatten_black(img: Image.Image, key: str = "") -> Image.Image:
     # The pixel distances are measured on the usual ~1254px sources; scale
     # them for a smaller (or larger) painting.
     k = max(h, w) / REF_SIZE
-    crevice, glow, ramp = max(1, round(CREVICE * k)), max(1, round(GLOW * k)), RAMP * k
+    crevice = max(1, round(CREVICE_FOR.get(key, CREVICE) * k))
+    glow, ramp = max(1, round(GLOW * k)), RAMP * k
     # One pixel of ground round the edge so a single seed reaches the border.
     dark = np.zeros((h + 2, w + 2), dtype=np.uint8)
     dark[1:-1, 1:-1] = np.where(bright < cutoff, 255, 0)
@@ -222,6 +236,12 @@ def main() -> None:
         if ext.lower() not in (".webp", ".png", ".jpg"):
             continue
         img = Image.open(path)
+        if key in BLANK:
+            img = img.convert("RGB")
+            ground = tuple(int(v) for v in np.median(np.asarray(img)[:4].reshape(-1, 3), axis=0))
+            draw = ImageDraw.Draw(img)
+            for box in BLANK[key]:
+                draw.rectangle((box[0], box[1], box[2] - 1, box[3] - 1), fill=ground)
         if img.mode in ("RGBA", "LA", "PA") or "transparency" in img.info:
             img = drop_edge_junk(img.convert("RGBA"))
         else:
