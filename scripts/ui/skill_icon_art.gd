@@ -34,7 +34,7 @@ const STATUS := {
 	"understanding": "game_5", "approach": "pack_62",
 	"enchanted_quiver": "game_68", "tighten_string": "pack_28",
 	"loaded_die": "game_88", "taunt": "rpg_33", "tree": "rpg_63",
-	"cupid": "pack_83", "marked": "game_86",
+	"cupid": "pack_83",
 	# Debuffs. status_* keys are the designer's own icons
 	# (tools/cut_status_icons.py); the rest are craftpix pack picks.
 	"bleed": "status_bleed", "blind": "status_blind", "burn": "status_burn",
@@ -42,10 +42,11 @@ const STATUS := {
 	"clumsy": "status_clumsy", "cold": "status_cold", "cuffed": "status_cuffed",
 	"cursed": "status_cursed", "disarm": "status_disarm", "silence": "status_silence",
 	"stun": "status_stun", "weakened": "status_weakened",
-	"poison": "rpg_45", "frozen": "rpg_2",
-	"shocked": "rpg_11", "slowed": "rpg_26",
-	"staggered": "game_56", "drain": "rpg_69", "weighted": "game_29",
-	"hexed": "rpg_77", "locked": "game_2", "rooted": "pack_49",
+	"drain": "status_drain", "poison": "status_poison", "marked": "status_marked",
+	"rooted": "status_rooted", "shocked": "status_shocked",
+	"frozen": "rpg_2", "slowed": "rpg_26",
+	"staggered": "game_56", "weighted": "game_29",
+	"hexed": "rpg_77", "locked": "game_2",
 	"vulnerable": "game_86",
 	"exposed": "rpg_16", "fear": "rpg_10",
 }
