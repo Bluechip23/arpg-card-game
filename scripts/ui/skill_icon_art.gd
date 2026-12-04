@@ -32,9 +32,9 @@ const STATUS := {
 	"focused": "rpg_47", "blessed": "game_65", "fortify": "game_12",
 	"cleanse": "game_82", "steady": "pack_27", "brace": "game_51",
 	"morphine": "game_60", "wear_down": "status_wear_down",
-	"armor_break": "rpg_67", "shield_ready": "pack_75",
+	"armor_break": "status_armor_break", "shield_ready": "pack_75",
 	"repelled_block": "rpg_68", "shield_of_growth": "rpg_28",
-	"demonic_rage": "rpg_52", "might": "rpg_90", "raged_circulation": "game_32",
+	"demonic_rage": "status_demonic_rage", "might": "rpg_90", "raged_circulation": "game_32",
 	"understanding": "game_5", "approach": "pack_62",
 	"enchanted_quiver": "game_68", "tighten_string": "pack_28",
 	"loaded_die": "game_88",
@@ -54,6 +54,11 @@ const STATUS := {
 	# Enemy-only (the card effects that land on an enemy).
 	"exposed": "status_exposed", "fear": "status_fear", "taunt": "status_taunt",
 	"tree": "status_tree", "cupid": "status_cupid",
+	"polymorph": "status_polymorph", "frostbitten": "status_frostbitten",
+	# Item-made statuses wear the item's own art (designer, 2026-12-04).
+	"narashimha": "res://assets/items/mythic/mane_of_narashimha.png",
+	# The player's.
+	"lost_in_the_labyrinth": "status_lost_in_the_labyrinth",
 }
 
 # ---------------------------------------------------------------------------
@@ -560,12 +565,13 @@ static var _cache: Dictionary = {}
 
 
 static func texture(key: String) -> Texture2D:
-	## Texture for a pack key ("rpg_61"), cached; null when the export is missing.
+	## Texture for a pack key ("rpg_61") or a full res:// path (an item's own
+	## art), cached; null when the file is missing.
 	if key == "":
 		return null
 	if _cache.has(key):
 		return _cache[key]
-	var path := DIR + key + ".png"
+	var path := key if key.begins_with("res://") else DIR + key + ".png"
 	var tex: Texture2D = null
 	if ResourceLoader.exists(path):
 		tex = load(path) as Texture2D

@@ -38,6 +38,11 @@ DARK_FOR = {
 GROUND_SEEDS = {     # (x, y) in the source: enclosed ground the border can't reach
     "locked": [(620, 330)],  # the opening inside the shackle
 }
+# Flat-ground pixel art: a solid backdrop (not black) with no glow, and black
+# outlines darker than the backdrop, which a brightness key would eat. Ground
+# is instead what matches the border's colour to within FLAT_TOL.
+FLAT = {"polymorph", "armor_break", "lost_in_the_labyrinth", "frostbitten", "demonic_rage"}
+FLAT_TOL = 5    # their backdrops vary by <= 3; the outlines differ by >= 9
 GLOW = 28       # on a black ground: the glow reaches no deeper than this (source px)
 GAIN = 2.0      # on a black ground: glow alpha is at least brightness x GAIN ...
 EDGE_CORE = 249 # glyph pixels are at least this opaque; Cupid's smoke tops out ~246
@@ -68,6 +73,20 @@ def _frame(shape, n: int) -> np.ndarray:
     f = np.zeros(shape, dtype=bool)
     f[:n, :] = f[-n:, :] = f[:, :n] = f[:, -n:] = True
     return f
+
+
+def unflatten_flat(img: Image.Image) -> Image.Image:
+    """Clear a flat backdrop: the border-joined pixels of the border's colour."""
+    rgb = np.asarray(img.convert("RGB")).astype(np.int16)
+    rim = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]])
+    bg = np.median(rim, axis=0)
+    near = np.abs(rgb - bg).max(axis=2) <= FLAT_TOL
+    m = Image.fromarray(np.pad(np.where(near, 255, 0), 1, constant_values=255).astype(np.uint8), "L").copy()
+    ImageDraw.floodfill(m, (0, 0), 128)
+    ground = (np.asarray(m) == 128)[1:-1, 1:-1]
+    out = np.dstack([rgb, np.where(ground, 0, 255)]).astype(np.uint8)
+    out[ground, :3] = 0
+    return Image.fromarray(out, "RGBA")
 
 
 def unflatten(img: Image.Image, key: str = "") -> Image.Image:
@@ -202,7 +221,7 @@ def main() -> None:
         else:
             # Flattened art: key out its ground. No junk pass here, as such
             # pictures may run to the edge on purpose (a tile, a cut-off boot).
-            img = unflatten(img, key)
+            img = unflatten_flat(img) if key in FLAT else unflatten(img, key)
         cut(img).save(OUT % key)
         print("%-16s %s -> %dx%d" % (key, img.size, SIZE, SIZE))
 
