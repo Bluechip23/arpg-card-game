@@ -41,8 +41,10 @@ GROUND_SEEDS = {     # (x, y) in the source: enclosed ground the border can't re
 # Flat-ground pixel art: a solid backdrop (not black) with no glow, and black
 # outlines darker than the backdrop, which a brightness key would eat. Ground
 # is instead what matches the border's colour to within FLAT_TOL.
-FLAT = {"polymorph", "armor_break", "lost_in_the_labyrinth", "frostbitten", "demonic_rage"}
+FLAT = {"polymorph", "armor_break", "lost_in_the_labyrinth", "frostbitten", "demonic_rage",
+        "marvolos_misunderstanding"}
 FLAT_TOL = 5    # their backdrops vary by <= 3; the outlines differ by >= 9
+REF_SIZE = 1254  # source size the pixel distances below are measured at
 GLOW = 28       # on a black ground: the glow reaches no deeper than this (source px)
 GAIN = 2.0      # on a black ground: glow alpha is at least brightness x GAIN ...
 EDGE_CORE = 249 # glyph pixels are at least this opaque; Cupid's smoke tops out ~246
@@ -124,27 +126,31 @@ def _unflatten_black(img: Image.Image, key: str = "") -> Image.Image:
     bright = rgb.max(axis=2)
     h, w = bright.shape
     cutoff = DARK_FOR.get(key, DARK)
+    # The pixel distances are measured on the usual ~1254px sources; scale
+    # them for a smaller (or larger) painting.
+    k = max(h, w) / REF_SIZE
+    crevice, glow, ramp = max(1, round(CREVICE * k)), max(1, round(GLOW * k)), RAMP * k
     # One pixel of ground round the edge so a single seed reaches the border.
     dark = np.zeros((h + 2, w + 2), dtype=np.uint8)
     dark[1:-1, 1:-1] = np.where(bright < cutoff, 255, 0)
     dark[0, :] = dark[-1, :] = dark[:, 0] = dark[:, -1] = 255
     # Erode first so the fill cannot squeeze down thin dark cracks inside the
     # glyph, then grow the result back out over the dark it was taken from.
-    open_dark = _shrink(dark == 255, CREVICE)
+    open_dark = _shrink(dark == 255, crevice)
     m = Image.fromarray(np.where(open_dark, 255, 0).astype(np.uint8), "L").copy()  # fromarray is read-only: floodfill would no-op
     ImageDraw.floodfill(m, (0, 0), 128)
     for x, y in GROUND_SEEDS.get(key, []):
         if m.getpixel((x + 1, y + 1)) != 255:
             raise SystemExit("%s: ground seed %s is not on dark ground" % (key, (x, y)))
         ImageDraw.floodfill(m, (x + 1, y + 1), 128)
-    ground = _grow(np.asarray(m) == 128, CREVICE) & (dark == 255)
+    ground = _grow(np.asarray(m) == 128, crevice) & (dark == 255)
     # Merge the ground into the bright pixels and fill again: the glow ring.
     merged = np.where(ground | (np.pad(bright, 1) >= cutoff), 255, 0).astype(np.uint8)
     m = Image.fromarray(merged, "L").copy()
     ImageDraw.floodfill(m, (0, 0), 128)
     reach = ground.copy()
     depth = np.zeros(reach.shape, dtype=np.float32)  # steps in from the ground
-    for step in range(1, GLOW + 1):
+    for step in range(1, glow + 1):
         grown = _grow(reach, 1)
         depth[grown & ~reach] = step
         reach = grown
@@ -152,7 +158,7 @@ def _unflatten_black(img: Image.Image, key: str = "") -> Image.Image:
     depth = depth[1:-1, 1:-1]
     # Any alpha at or above brightness/255 keeps the look over black exact,
     # since the colour is divided by it below; more only firms up the glyph.
-    glow_a = np.maximum(bright / 255.0 * GAIN, depth / RAMP)
+    glow_a = np.maximum(bright / 255.0 * GAIN, depth / ramp)
     a = np.where(soft, np.minimum(1.0, glow_a), 1.0)
     if key in DARK_FOR:
         # An overridden ground is textured, not black: clear it outright

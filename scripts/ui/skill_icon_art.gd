@@ -29,7 +29,7 @@ const STATUS := {
 	"resilient": "status_resilient", "attune": "status_attune",
 	"bolster": "status_bolster", "elixir": "status_elixir",
 	"poisoned_blood": "status_poisoned_blood",
-	"focused": "rpg_47", "blessed": "game_65", "fortify": "game_12",
+	"focused": "rpg_47", "blessed": "status_blessed", "fortify": "game_12",
 	"cleanse": "game_82", "steady": "pack_27", "brace": "game_51",
 	"morphine": "game_60", "wear_down": "status_wear_down",
 	"armor_break": "status_armor_break", "shield_ready": "pack_75",
@@ -55,10 +55,12 @@ const STATUS := {
 	"exposed": "status_exposed", "fear": "status_fear", "taunt": "status_taunt",
 	"tree": "status_tree", "cupid": "status_cupid",
 	"polymorph": "status_polymorph", "frostbitten": "status_frostbitten",
+	"gravebound": "status_gravebound", "exposed_defense": "status_exposed_defense",
 	# Item-made statuses wear the item's own art (designer, 2026-12-04).
 	"narashimha": "res://assets/items/mythic/mane_of_narashimha.png",
 	# The player's.
 	"lost_in_the_labyrinth": "status_lost_in_the_labyrinth",
+	"marvolos_misunderstanding": "status_marvolos_misunderstanding",
 }
 
 # ---------------------------------------------------------------------------
