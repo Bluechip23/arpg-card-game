@@ -25,6 +25,7 @@ static func get_icon(effect_name: String) -> Texture2D:
 		"shock": key = "shocked"
 		"stunned": key = "stun"
 		"weaken": key = "weakened"
+		"silenced": key = "silence"
 	if _cache.has(key):
 		return _cache[key]
 	# Craftpix skill-icon packs take precedence; the procedural glyph below
