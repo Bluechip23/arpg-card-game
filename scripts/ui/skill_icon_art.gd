@@ -39,13 +39,14 @@ const STATUS := {
 	# (tools/cut_status_icons.py); the rest are craftpix pack picks.
 	"bleed": "status_bleed", "blind": "status_blind", "burn": "status_burn",
 	"brittle": "status_brittle", "choke": "status_choke",
-	"stun": "rpg_93", "disarm": "rpg_67", "silence": "rpg_9",
-	"poison": "rpg_45", "cursed": "pack_3", "frozen": "rpg_2",
-	"cuffed": "game_73", "shocked": "rpg_11", "slowed": "rpg_26",
+	"clumsy": "status_clumsy", "cold": "status_cold", "cuffed": "status_cuffed",
+	"cursed": "status_cursed", "disarm": "status_disarm", "silence": "status_silence",
+	"stun": "status_stun", "weakened": "status_weakened",
+	"poison": "rpg_45", "frozen": "rpg_2",
+	"shocked": "rpg_11", "slowed": "rpg_26",
 	"staggered": "game_56", "drain": "rpg_69", "weighted": "game_29",
 	"hexed": "rpg_77", "locked": "game_2", "rooted": "pack_49",
-	"clumsy": "rpg_91", "vulnerable": "game_86",
-	"cold": "rpg_83", "weakened": "rpg_58",
+	"vulnerable": "game_86",
 	"exposed": "rpg_16", "fear": "rpg_10",
 }
 
