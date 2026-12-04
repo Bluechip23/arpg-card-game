@@ -5,8 +5,9 @@ Sources: assets/sprites/paintings/status_icons/<key>.webp (.gdignore'd source
 art), one per status, named by its StatusIcons key (lower snake case,
 apostrophes dropped: "Bleed" -> bleed, "Life Steal" -> life_steal). They
 arrive as ~1254px paintings of the glyph with a dark outline and a soft glow,
-either on a transparent ground (the debuffs) or flattened onto black (the
-buffs). A black ground is keyed out first (see unflatten). The glyph is then
+either on a transparent ground or flattened onto black or white. A flat
+ground is keyed out first (see unflatten); a transparent one has any solid
+matter at its edge cleared (see drop_edge_junk). The glyph is then
 found by its solid alpha (the haze is ignored), cropped with a small margin,
 padded to a square and shrunk to SIZE (the craftpix icon packs' export size,
 so these sit at the same texel density as every other icon).
@@ -28,6 +29,15 @@ SOLID = 40      # alpha above this counts as the glyph when finding its bounds
 MARGIN = 0.04   # of the glyph's longer side, kept round it so the glow shows
 HAZE = 8        # alpha at or under this is cleared (the faint haze)
 DARK = 45       # on a black ground: brightness under this is ground or outline
+# Per-source overrides (measured), for flat grounds the defaults misread. A
+# DARK_FOR ground is cleared outright, not faded like a glow.
+DARK_FOR = {
+    "weighted": 12,  # the vest's darkest leather (0-26) is darker than its red glow
+    "locked": 70,    # a textured navy ground with a gold haze, up to ~54
+}
+GROUND_SEEDS = {     # (x, y) in the source: enclosed ground the border can't reach
+    "locked": [(620, 330)],  # the opening inside the shackle
+}
 GLOW = 28       # on a black ground: the glow reaches no deeper than this (source px)
 GAIN = 2.0      # on a black ground: glow alpha is at least brightness x GAIN ...
 EDGE_CORE = 249 # glyph pixels are at least this opaque; Cupid's smoke tops out ~246
@@ -60,7 +70,25 @@ def _frame(shape, n: int) -> np.ndarray:
     return f
 
 
-def unflatten(img: Image.Image) -> Image.Image:
+def unflatten(img: Image.Image, key: str = "") -> Image.Image:
+    """Lift a glyph flattened onto black or white back onto transparency.
+
+    The ground is read off the picture's border. White is handled as black
+    on the inverted picture: laid over white, a pixel's inverse is its own
+    inverse laid over black, so the same split applies and the colour is
+    inverted back after.
+    """
+    rgb = np.asarray(img.convert("RGB"))
+    rim = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]])
+    if rim.mean() > 128:
+        out = np.asarray(_unflatten_black(Image.fromarray(255 - rgb, "RGB"), key)).copy()
+        out[..., :3] = 255 - out[..., :3]
+        out[..., :3][out[..., 3] == 0] = 0
+        return Image.fromarray(out, "RGBA")
+    return _unflatten_black(img, key)
+
+
+def _unflatten_black(img: Image.Image, key: str = "") -> Image.Image:
     """Lift a glyph painted onto black back onto transparency.
 
     A straight colour-to-alpha would thin the dark outline along with the
@@ -76,18 +104,23 @@ def unflatten(img: Image.Image) -> Image.Image:
     rgb = np.asarray(img.convert("RGB"), dtype=np.float32)
     bright = rgb.max(axis=2)
     h, w = bright.shape
+    cutoff = DARK_FOR.get(key, DARK)
     # One pixel of ground round the edge so a single seed reaches the border.
     dark = np.zeros((h + 2, w + 2), dtype=np.uint8)
-    dark[1:-1, 1:-1] = np.where(bright < DARK, 255, 0)
+    dark[1:-1, 1:-1] = np.where(bright < cutoff, 255, 0)
     dark[0, :] = dark[-1, :] = dark[:, 0] = dark[:, -1] = 255
     # Erode first so the fill cannot squeeze down thin dark cracks inside the
     # glyph, then grow the result back out over the dark it was taken from.
     open_dark = _shrink(dark == 255, CREVICE)
     m = Image.fromarray(np.where(open_dark, 255, 0).astype(np.uint8), "L").copy()  # fromarray is read-only: floodfill would no-op
     ImageDraw.floodfill(m, (0, 0), 128)
+    for x, y in GROUND_SEEDS.get(key, []):
+        if m.getpixel((x + 1, y + 1)) != 255:
+            raise SystemExit("%s: ground seed %s is not on dark ground" % (key, (x, y)))
+        ImageDraw.floodfill(m, (x + 1, y + 1), 128)
     ground = _grow(np.asarray(m) == 128, CREVICE) & (dark == 255)
     # Merge the ground into the bright pixels and fill again: the glow ring.
-    merged = np.where(ground | (np.pad(bright, 1) >= DARK), 255, 0).astype(np.uint8)
+    merged = np.where(ground | (np.pad(bright, 1) >= cutoff), 255, 0).astype(np.uint8)
     m = Image.fromarray(merged, "L").copy()
     ImageDraw.floodfill(m, (0, 0), 128)
     reach = ground.copy()
@@ -102,6 +135,10 @@ def unflatten(img: Image.Image) -> Image.Image:
     # since the colour is divided by it below; more only firms up the glyph.
     glow_a = np.maximum(bright / 255.0 * GAIN, depth / RAMP)
     a = np.where(soft, np.minimum(1.0, glow_a), 1.0)
+    if key in DARK_FOR:
+        # An overridden ground is textured, not black: clear it outright
+        # rather than leave its texture as a faint haze.
+        a = np.where(ground[1:-1, 1:-1], 0.0, a)
     col = np.where(soft[..., None], rgb / np.maximum(a, 1e-3)[..., None], rgb)
     out = np.dstack([np.clip(col, 0, 255), a * 255.0]).round().astype(np.uint8)
     return Image.fromarray(out, "RGBA")
@@ -142,7 +179,6 @@ def drop_edge_junk(img: Image.Image) -> Image.Image:
 
 
 def cut(img: Image.Image) -> Image.Image:
-    img = drop_edge_junk(img)
     a = img.getchannel("A")
     img.putalpha(a.point(lambda v: 0 if v <= HAZE else v))
     x0, y0, x1, y1 = a.point(lambda v: 255 if v > SOLID else 0).getbbox()
@@ -162,9 +198,11 @@ def main() -> None:
             continue
         img = Image.open(path)
         if img.mode in ("RGBA", "LA", "PA") or "transparency" in img.info:
-            img = img.convert("RGBA")
+            img = drop_edge_junk(img.convert("RGBA"))
         else:
-            img = unflatten(img)
+            # Flattened art: key out its ground. No junk pass here, as such
+            # pictures may run to the edge on purpose (a tile, a cut-off boot).
+            img = unflatten(img, key)
         cut(img).save(OUT % key)
         print("%-16s %s -> %dx%d" % (key, img.size, SIZE, SIZE))
 
