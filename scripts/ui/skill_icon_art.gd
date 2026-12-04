@@ -20,12 +20,16 @@ const DIR := "res://assets/textures/craftpix/icons/"
 # Buffs / debuffs (StatusIcons key: lower snake case, apostrophes stripped).
 # ---------------------------------------------------------------------------
 const STATUS := {
-	# Buffs
-	"thorns": "rpg_61", "focused": "rpg_47", "regen": "rpg_62",
+	# Buffs. status_* keys are the designer's own icons
+	# (tools/cut_status_icons.py); the rest are craftpix pack picks.
+	"thorns": "status_thorns", "strengthen": "status_strengthen",
+	"regen": "status_regen", "haste": "status_haste",
+	"life_steal": "status_life_steal",
+	"focused": "rpg_47",
 	"blessed": "game_65", "fortify": "game_12",
-	"strengthen": "rpg_42", "bolster": "pack_38", "haste": "game_37",
+	"bolster": "pack_38",
 	"cleanse": "game_82", "smith": "rpg_64", "steady": "pack_27",
-	"brace": "game_51", "resilient": "pack_24", "life_steal": "game_70",
+	"brace": "game_51", "resilient": "pack_24",
 	"morphine": "game_60", "wear_down": "game_56", "invisible": "rpg_43",
 	"armor_break": "rpg_67", "shield_ready": "pack_75",
 	"repelled_block": "rpg_68", "shield_of_growth": "rpg_28",
