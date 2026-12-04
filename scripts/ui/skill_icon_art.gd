@@ -37,8 +37,7 @@ const STATUS := {
 	"demonic_rage": "rpg_52", "might": "rpg_90", "raged_circulation": "game_32",
 	"understanding": "game_5", "approach": "pack_62",
 	"enchanted_quiver": "game_68", "tighten_string": "pack_28",
-	"loaded_die": "game_88", "taunt": "rpg_33", "tree": "rpg_63",
-	"cupid": "pack_83",
+	"loaded_die": "game_88",
 	# Debuffs. status_* keys are the designer's own icons
 	# (tools/cut_status_icons.py); the rest are craftpix pack picks.
 	"bleed": "status_bleed", "blind": "status_blind", "burn": "status_burn",
@@ -52,7 +51,9 @@ const STATUS := {
 	"staggered": "game_56", "weighted": "game_29",
 	"hexed": "rpg_77", "locked": "game_2",
 	"vulnerable": "game_86",
-	"exposed": "rpg_16", "fear": "rpg_10",
+	# Enemy-only (the card effects that land on an enemy).
+	"exposed": "status_exposed", "fear": "status_fear", "taunt": "status_taunt",
+	"tree": "status_tree", "cupid": "status_cupid",
 }
 
 # ---------------------------------------------------------------------------

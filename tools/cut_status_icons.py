@@ -30,6 +30,7 @@ HAZE = 8        # alpha at or under this is cleared (the faint haze)
 DARK = 45       # on a black ground: brightness under this is ground or outline
 GLOW = 28       # on a black ground: the glow reaches no deeper than this (source px)
 GAIN = 2.0      # on a black ground: glow alpha is at least brightness x GAIN ...
+EDGE_CORE = 249 # glyph pixels are at least this opaque; Cupid's smoke tops out ~246
 CREVICE = 4     # on a black ground: dark gaps narrower than 2x this (the lines
                 # between a snake's scales) can't carry the ground into a glyph
 RAMP = 14       # ... and at least depth into the glow / RAMP, so a limb with no
@@ -106,7 +107,42 @@ def unflatten(img: Image.Image) -> Image.Image:
     return Image.fromarray(out, "RGBA")
 
 
+def drop_edge_junk(img: Image.Image) -> Image.Image:
+    """Clear solid matter joined to the picture's edge (Cupid's smoke).
+
+    No glyph reaches the edge, so anything solid that does is leftover
+    background. The glyph's core (alpha >= EDGE_CORE, past which the smoke
+    never gets) is shrunk by CREVICE so a thin bridge does not count, the
+    pieces touching the frame are dropped, and alpha is kept only within
+    CREVICE + 2 px of what is left. A picture with
+    nothing solid at its edge is returned untouched.
+    """
+    rgba = np.asarray(img).copy()
+    solid = rgba[..., 3] > SOLID
+    if not np.concatenate([solid[0], solid[-1], solid[:, 0], solid[:, -1]]).any():
+        return img
+    h, w = solid.shape
+    core = _shrink(rgba[..., 3] >= EDGE_CORE, CREVICE) & ~_frame(solid.shape, CREVICE)
+    lab = Image.fromarray(np.where(core, 255, 0).astype(np.uint8), "L").copy()
+    left = core.copy()
+    keep = np.zeros_like(core)
+    while left.any():
+        y, x = np.unravel_index(np.argmax(left), left.shape)
+        ImageDraw.floodfill(lab, (int(x), int(y)), 64)
+        piece = np.asarray(lab) == 64
+        lab.paste(0, mask=Image.fromarray(np.where(piece, 255, 0).astype(np.uint8), "L"))
+        left &= ~piece
+        ys, xs = np.nonzero(piece)
+        pad = CREVICE + 1
+        if ys.min() > pad and xs.min() > pad and ys.max() < h - 1 - pad and xs.max() < w - 1 - pad:
+            keep |= piece
+    near = _grow(keep, CREVICE + 2)
+    rgba[..., 3] = np.where(near, rgba[..., 3], 0)
+    return Image.fromarray(rgba, "RGBA")
+
+
 def cut(img: Image.Image) -> Image.Image:
+    img = drop_edge_junk(img)
     a = img.getchannel("A")
     img.putalpha(a.point(lambda v: 0 if v <= HAZE else v))
     x0, y0, x1, y1 = a.point(lambda v: 255 if v > SOLID else 0).getbbox()
