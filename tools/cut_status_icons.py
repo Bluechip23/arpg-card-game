@@ -28,6 +28,35 @@ SOLID = 40      # alpha above this counts as the glyph when finding its bounds
 MARGIN = 0.04   # of the glyph's longer side, kept round it so the glow shows
 HAZE = 8        # alpha at or under this is cleared (the faint haze)
 DARK = 45       # on a black ground: brightness under this is ground or outline
+GLOW = 28       # on a black ground: the glow reaches no deeper than this (source px)
+GAIN = 2.0      # on a black ground: glow alpha is at least brightness x GAIN ...
+CREVICE = 4     # on a black ground: dark gaps narrower than 2x this (the lines
+                # between a snake's scales) can't carry the ground into a glyph
+RAMP = 14       # ... and at least depth into the glow / RAMP, so a limb with no
+                # outline of its own (the Poisoned Blood snake) is solid past its rim
+
+
+def _grow(mask: np.ndarray, n: int) -> np.ndarray:
+    """Dilate a boolean mask n steps (4-neighbour)."""
+    for _ in range(n):
+        g = mask.copy()
+        g[1:, :] |= mask[:-1, :]
+        g[:-1, :] |= mask[1:, :]
+        g[:, 1:] |= mask[:, :-1]
+        g[:, :-1] |= mask[:, 1:]
+        mask = g
+    return mask
+
+
+def _shrink(mask: np.ndarray, n: int) -> np.ndarray:
+    """Erode a boolean mask n steps (4-neighbour); the frame counts as set."""
+    return ~_grow(~mask, n) | _frame(mask.shape, n)
+
+
+def _frame(shape, n: int) -> np.ndarray:
+    f = np.zeros(shape, dtype=bool)
+    f[:n, :] = f[-n:, :] = f[:, :n] = f[:, -n:] = True
+    return f
 
 
 def unflatten(img: Image.Image) -> Image.Image:
@@ -36,10 +65,12 @@ def unflatten(img: Image.Image) -> Image.Image:
     A straight colour-to-alpha would thin the dark outline along with the
     ground, so the picture is split three ways. The ground (and the faint
     tail of the glow) is the dark region joined to the border. The glow is
-    the bright region joined to that, stopping at the dark outline. Both get
-    alpha from brightness and their colour un-darkened, which is the inverse
-    of the glow having been laid over black. Everything past the outline
-    (outline and glyph) stays fully opaque.
+    the bright region joined to that, stopping at the dark outline, and no
+    more than GLOW pixels in from the ground (an outline with a gap would
+    otherwise let it run on into the glyph). Both get alpha from brightness
+    and their colour un-darkened, which is the inverse of the glow having
+    been laid over black (so over black they look exactly as painted). Everything past that (outline and glyph) stays
+    fully opaque.
     """
     rgb = np.asarray(img.convert("RGB"), dtype=np.float32)
     bright = rgb.max(axis=2)
@@ -48,15 +79,28 @@ def unflatten(img: Image.Image) -> Image.Image:
     dark = np.zeros((h + 2, w + 2), dtype=np.uint8)
     dark[1:-1, 1:-1] = np.where(bright < DARK, 255, 0)
     dark[0, :] = dark[-1, :] = dark[:, 0] = dark[:, -1] = 255
-    m = Image.fromarray(dark, "L").copy()  # fromarray is read-only: floodfill would no-op
+    # Erode first so the fill cannot squeeze down thin dark cracks inside the
+    # glyph, then grow the result back out over the dark it was taken from.
+    open_dark = _shrink(dark == 255, CREVICE)
+    m = Image.fromarray(np.where(open_dark, 255, 0).astype(np.uint8), "L").copy()  # fromarray is read-only: floodfill would no-op
     ImageDraw.floodfill(m, (0, 0), 128)
-    ground = np.asarray(m) == 128
+    ground = _grow(np.asarray(m) == 128, CREVICE) & (dark == 255)
     # Merge the ground into the bright pixels and fill again: the glow ring.
     merged = np.where(ground | (np.pad(bright, 1) >= DARK), 255, 0).astype(np.uint8)
     m = Image.fromarray(merged, "L").copy()
     ImageDraw.floodfill(m, (0, 0), 128)
-    soft = (np.asarray(m) == 128)[1:-1, 1:-1]
-    a = np.where(soft, bright / 255.0, 1.0)
+    reach = ground.copy()
+    depth = np.zeros(reach.shape, dtype=np.float32)  # steps in from the ground
+    for step in range(1, GLOW + 1):
+        grown = _grow(reach, 1)
+        depth[grown & ~reach] = step
+        reach = grown
+    soft = ((np.asarray(m) == 128) & reach)[1:-1, 1:-1]
+    depth = depth[1:-1, 1:-1]
+    # Any alpha at or above brightness/255 keeps the look over black exact,
+    # since the colour is divided by it below; more only firms up the glyph.
+    glow_a = np.maximum(bright / 255.0 * GAIN, depth / RAMP)
+    a = np.where(soft, np.minimum(1.0, glow_a), 1.0)
     col = np.where(soft[..., None], rgb / np.maximum(a, 1e-3)[..., None], rgb)
     out = np.dstack([np.clip(col, 0, 255), a * 255.0]).round().astype(np.uint8)
     return Image.fromarray(out, "RGBA")
