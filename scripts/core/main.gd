@@ -9101,7 +9101,7 @@ func select_card(index: int) -> void:
 	if card.card_id == "peshtigos_kiss":
 		card.aoe_range = _peshtigo_radius()
 	if card.is_aoe and aoe_indicator:
-		aoe_indicator.update_indicator(card.aoe_shape, card.aoe_range)
+		aoe_indicator.update_indicator(card.aoe_shape, card.aoe_range, card.aoe_inner_range)
 		# The green centre dot marks a point burst's target tile.
 		aoe_indicator.set_center_dot(_aoe_follows_cursor(card))
 		# Only a circle that lands where you click sits at the cursor. Lines
