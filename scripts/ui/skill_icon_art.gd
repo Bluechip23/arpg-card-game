@@ -20,30 +20,47 @@ const DIR := "res://assets/textures/craftpix/icons/"
 # Buffs / debuffs (StatusIcons key: lower snake case, apostrophes stripped).
 # ---------------------------------------------------------------------------
 const STATUS := {
-	# Buffs
-	"thorns": "rpg_61", "focused": "rpg_47", "regen": "rpg_62",
-	"blessed": "game_65", "fortify": "game_12",
-	"strengthen": "rpg_42", "bolster": "pack_38", "haste": "game_37",
-	"cleanse": "game_82", "smith": "rpg_64", "steady": "pack_27",
-	"brace": "game_51", "resilient": "pack_24", "life_steal": "game_70",
-	"morphine": "game_60", "wear_down": "game_56", "invisible": "rpg_43",
-	"armor_break": "rpg_67", "shield_ready": "pack_75",
+	# Buffs. status_* keys are the designer's own icons
+	# (tools/cut_status_icons.py); the rest are craftpix pack picks.
+	"thorns": "status_thorns", "strengthen": "status_strengthen",
+	"regen": "status_regen", "haste": "status_haste",
+	"life_steal": "status_life_steal", "smith": "status_smith",
+	"invisible": "status_invisible", "keen": "status_keen",
+	"resilient": "status_resilient", "attune": "status_attune",
+	"bolster": "status_bolster", "elixir": "status_elixir",
+	"poisoned_blood": "status_poisoned_blood",
+	"focused": "status_focused", "blessed": "status_blessed", "fortify": "status_fortify",
+	"cleanse": "game_82", "steady": "status_steady", "brace": "game_51",
+	"morphine": "status_morphine", "wear_down": "status_wear_down",
+	"armor_break": "status_armor_break", "shield_ready": "pack_75",
 	"repelled_block": "rpg_68", "shield_of_growth": "rpg_28",
-	"demonic_rage": "rpg_52", "poisoned_blood": "game_1", "elixir": "rpg_74",
-	"keen": "game_18", "attune": "pack_60", "might": "rpg_90", "raged_circulation": "game_32",
+	"demonic_rage": "status_demonic_rage", "might": "status_might", "raged_circulation": "game_32",
 	"understanding": "game_5", "approach": "pack_62",
 	"enchanted_quiver": "game_68", "tighten_string": "pack_28",
-	"loaded_die": "game_88", "taunt": "rpg_33", "tree": "rpg_63",
-	"cupid": "pack_83", "marked": "game_86",
-	# Debuffs
-	"bleed": "rpg_21", "stun": "rpg_93", "disarm": "rpg_67", "silence": "rpg_9",
-	"burn": "rpg_27", "poison": "rpg_45", "cursed": "pack_3", "frozen": "rpg_2",
-	"cuffed": "game_73", "shocked": "rpg_11", "slowed": "rpg_26",
-	"staggered": "game_56", "drain": "rpg_69", "weighted": "game_29",
-	"hexed": "rpg_77", "locked": "game_2", "rooted": "pack_49",
-	"clumsy": "rpg_91", "vulnerable": "game_86", "brittle": "game_23",
-	"cold": "rpg_83", "blind": "game_48", "weakened": "rpg_58",
-	"exposed": "rpg_16", "fear": "rpg_10",
+	"loaded_die": "game_88",
+	# Debuffs. status_* keys are the designer's own icons
+	# (tools/cut_status_icons.py); the rest are craftpix pack picks.
+	"bleed": "status_bleed", "blind": "status_blind", "burn": "status_burn",
+	"brittle": "status_brittle", "choke": "status_choke",
+	"clumsy": "status_clumsy", "cold": "status_cold", "cuffed": "status_cuffed",
+	"cursed": "status_cursed", "disarm": "status_disarm", "silence": "status_silence",
+	"stun": "status_stun", "weakened": "status_weakened",
+	"drain": "status_drain", "poison": "status_poison", "marked": "status_marked",
+	"rooted": "status_rooted", "shocked": "status_shocked",
+	"slowed": "status_slowed", "staggered": "status_staggered",
+	"weighted": "status_weighted", "hexed": "status_hexed",
+	"locked": "status_locked", "vulnerable": "status_vulnerable",
+	"frozen": "rpg_2",
+	# Enemy-only (the card effects that land on an enemy).
+	"exposed": "status_exposed", "fear": "status_fear", "taunt": "status_taunt",
+	"tree": "status_tree", "cupid": "status_cupid",
+	"polymorph": "status_polymorph", "frostbitten": "status_frostbitten",
+	"gravebound": "status_gravebound", "exposed_defense": "status_exposed_defense",
+	# Item-made statuses wear the item's own art (designer, 2026-12-04).
+	"narashimha": "res://assets/items/mythic/mane_of_narashimha.png",
+	# The player's.
+	"lost_in_the_labyrinth": "status_lost_in_the_labyrinth",
+	"marvolos_misunderstanding": "status_marvolos_misunderstanding",
 }
 
 # ---------------------------------------------------------------------------
@@ -550,12 +567,13 @@ static var _cache: Dictionary = {}
 
 
 static func texture(key: String) -> Texture2D:
-	## Texture for a pack key ("rpg_61"), cached; null when the export is missing.
+	## Texture for a pack key ("rpg_61") or a full res:// path (an item's own
+	## art), cached; null when the file is missing.
 	if key == "":
 		return null
 	if _cache.has(key):
 		return _cache[key]
-	var path := DIR + key + ".png"
+	var path := key if key.begins_with("res://") else DIR + key + ".png"
 	var tex: Texture2D = null
 	if ResourceLoader.exists(path):
 		tex = load(path) as Texture2D
