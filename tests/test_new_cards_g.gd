@@ -248,7 +248,7 @@ func _test_taxonomy() -> void:
 				"ember: an Offensive card (neither attack nor spell), in the Offensive frame")
 			continue
 		_check(c.card_type == Card.CardType.UTILITY and not c.is_offensive() and c.school != Card.CardSchool.SPELL, "%s: a utility" % cid)
-		if cid != "ember":  # the token came with no painting: it wears a pack fire icon
+		if true:
 			_check(SkillIconArt.CARD_PAINTINGS.has(cid) and ResourceLoader.exists(SkillIconArt.CARD_ART_DIR + cid + ".png"), "%s has its painting" % cid)
 		_check(c.element == "red" and c.resolve_tick == 1, "%s: the Burn element, landing on the first tick" % cid)
 	_check(Card.create_by_id("detonate_flames").get_effective_range() == 5, "Detonate Flames: range 5")
@@ -556,6 +556,8 @@ func _test_rolling_flame() -> void:
 	t = _finish()
 	_check(r["mana"] == 25 and t == 1, "Ember: 25 mana and 1 tempo (%d mana, %d tempo)" % [r["mana"], t])
 	_check(r["snap"].get("lost") == _spell(5) and _spell(5) > 5, "Ember: 5 damage, scaled with INT (%s)" % str(r["snap"].get("lost")))
+	_check(not dm.holds_card(em), "Ember is erased on play: in no pile")
+	_check(_embers() == 0 or not dm.hand.has(em), "…and, not reaching the discard pile, it makes no new Ember")
 	stats.intelligence += 7
 	var em2 := Card.create_by_id("ember")
 	foes[0].current_health = foes[0].max_health
