@@ -9,7 +9,14 @@ dark greens (the art's black outline stops it); what it encloses — the
 floor seen through the ring — is cleared too.
 
 Output: assets/textures/ui/to_logo_<px>.png (square, the logo centred,
-<px> tall). UIGlyphs.to_logo(px) picks the nearest.
+<px> tall). UIGlyphs.to_logo(px) picks the nearest. Their edges are hard
+(alpha 0 or 255): they are drawn 1:1, pixel for pixel.
+
+Also assets/textures/ui/to_logo_hd.png (2026-12-05): the logo at HD_SIZE
+with soft, anti-aliased edges, for the card faces. A card is drawn larger
+than its layout (about 1.5x in the hand, more hovered or zoomed), so a small
+pixel-sized logo was stretched and read fuzzy; this one is imported with
+mipmaps and drawn smooth (UIGlyphs.to_logo_hd), the way the frames are.
 Run: python3 tools/cut_logo.py
 """
 import numpy as np
@@ -19,6 +26,8 @@ from scipy import ndimage as nd
 SRC = "assets/sprites/paintings/logo_board.webp"
 OUT = "assets/textures/ui/to_logo_%d.png"
 SIZES = [20, 24, 26, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64, 72, 80, 128, 256]
+HD_SIZE = 512
+OUT_HD = "assets/textures/ui/to_logo_hd.png"
 
 
 def floor_mask(a):
@@ -56,6 +65,15 @@ def main():
         out.paste(Image.fromarray(small, "RGBA"), ((px - w) // 2, 0))
         out.save(OUT % px)
         print("to_logo_%d: %dx%d (logo %dx%d)" % (px, px, px, w, px))
+    # The card faces' copy: soft edges (alpha kept as the resize leaves it,
+    # premultiplied so no dark fringe), for smooth, mipmapped drawing.
+    k = HD_SIZE / float(img.height)
+    w = max(1, round(img.width * k))
+    hd = img.convert("RGBa").resize((w, HD_SIZE), Image.LANCZOS).convert("RGBA")
+    out = Image.new("RGBA", (HD_SIZE, HD_SIZE))
+    out.paste(hd, ((HD_SIZE - w) // 2, 0))
+    out.save(OUT_HD, optimize=True)
+    print("to_logo_hd: %dx%d (logo %dx%d)" % (HD_SIZE, HD_SIZE, w, HD_SIZE))
 
 
 if __name__ == "__main__":

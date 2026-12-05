@@ -433,6 +433,7 @@ const CARD_PAINTINGS := {
 	"release_soul": "release_soul",
 	"composed_reaction": "composed_reaction",   # Whirling Weapon
 	"the_lights_favor": "the_lights_favor",
+	"ember": "ember",
 	"frozen_joints": "frozen_joints",
 	"frost_armor": "frost_armor",
 	"frostbitten": "frostbitten",

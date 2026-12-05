@@ -464,6 +464,27 @@ func _fill_card_popup(card: Card) -> void:
 		maintain_lbl.add_theme_color_override("font_color", Color(0.8, 0.5, 1.0))
 		vbox.add_child(maintain_lbl)
 
+	# Where the card comes from, when it is made rather than found (an item,
+	# a passive, another card, an enemy): CardSources.
+	var from: Array = CardSources.sources(card.card_id)
+	if not from.is_empty():
+		vbox.add_child(HSeparator.new())
+		var from_hdr := Label.new()
+		from_hdr.name = "SourceHeader"
+		from_hdr.text = "How to get it:"
+		from_hdr.add_theme_font_size_override("font_size", 13)
+		from_hdr.add_theme_color_override("font_color", EmeraldTheme.GOLD)
+		vbox.add_child(from_hdr)
+		for line in from:
+			var src_lbl := Label.new()
+			src_lbl.name = "SourceLine"
+			src_lbl.text = "• " + str(line)
+			src_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			src_lbl.custom_minimum_size = Vector2(290, 0)
+			src_lbl.add_theme_font_size_override("font_size", 13)
+			src_lbl.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
+			vbox.add_child(src_lbl)
+
 	var sep = HSeparator.new()
 	vbox.add_child(sep)
 

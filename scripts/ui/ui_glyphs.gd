@@ -31,6 +31,15 @@ static func to_logo(px: int = 26) -> Texture2D:
 		_cache[key] = load("res://assets/textures/ui/%s.png" % key)
 	return _cache[key]
 
+## The logo for the card faces (2026-12-05): 512px, soft edges, mipmapped.
+## Draw it with TEXTURE_FILTER_LINEAR_WITH_MIPMAPS at any size — the card is
+## scaled on screen (the hand, hover, the close-up), and a pixel-sized logo
+## drawn nearest went fuzzy there. tools/cut_logo.py.
+static func to_logo_hd() -> Texture2D:
+	if not _cache.has("to_logo_hd"):
+		_cache["to_logo_hd"] = load("res://assets/textures/ui/to_logo_hd.png")
+	return _cache["to_logo_hd"]
+
 static func get_glyph(key: String) -> Texture2D:
 	if key == "to_sigil":
 		return to_logo(26)
