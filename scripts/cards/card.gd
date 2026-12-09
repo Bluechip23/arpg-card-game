@@ -24,6 +24,30 @@ const KEYWORD_NAMES := {
 static func keyword_name(kw: int) -> String:
 	return KEYWORD_NAMES.get(kw, "")
 
+## The kinds of item each slot label lets a card go into (ItemData's
+## _get_default_keyword_for_item_type, read the other way round).
+const SLOT_LABEL_ITEMS := {
+	CardKeyword.ARROW: ["Bows", "Quivers"], CardKeyword.POCKET: ["Belts"],
+	CardKeyword.GEM: ["Rings"], CardKeyword.SWIFT: ["Boots"],
+	CardKeyword.BUCKLER: ["Shields"], CardKeyword.CROWN: ["Helms"],
+	CardKeyword.FIST: ["Gauntlets"], CardKeyword.SWORD: ["Swords"],
+	CardKeyword.AXE: ["Axes"], CardKeyword.DAGGER: ["Daggers"],
+	CardKeyword.HAMMER: ["Hammers"], CardKeyword.SPEAR: ["Polearms"],
+	CardKeyword.BULWARK: ["Chest armour"], CardKeyword.WAND: ["Wands", "Tomes"],
+	CardKeyword.TOME: ["Wands", "Tomes"], CardKeyword.STAFF: ["Staves"],
+}
+
+## The kinds of item this card can be slotted into, from its slot labels, in
+## label order without repeats ("Belts", "Rings"...). Empty for an unlabeled
+## card (it lives in the bare deck only).
+func slot_item_names() -> Array[String]:
+	var out: Array[String] = []
+	for kw in slot_labels:
+		for item_name in SLOT_LABEL_ITEMS.get(kw, []):
+			if not out.has(item_name):
+				out.append(item_name)
+	return out
+
 # The card's SCHOOL — how the card is delivered — orthogonal to CardType (its
 # role: offense/defense/utility). A spell can be offensive (Fireball) or
 # supportive (Magic Barrier); either way Silence stops it. Disarm stops

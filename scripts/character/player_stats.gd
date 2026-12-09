@@ -1112,7 +1112,35 @@ func recalculate_derived_stats() -> void:
 	var base_hand := character_data.base_hand_size if character_data else 4
 	hand_size = maxi(1, base_hand + get_wisdom_hand_bonus() + equipment_hand_bonus + temp_hand_modifier)
 	refresh_det_vitality()
+	_announce_action_point_maxima()
 	stats_updated.emit()
+
+var _last_max_flash: int = -1
+var _last_max_brain: int = -1
+
+## AGI / WIS feed the Flash / Brain pools: when a stat change moves either
+## maximum, the HUD hears about it at once (not only at the next refresh).
+func _announce_action_point_maxima() -> void:
+	var mf := get_max_flash_points()
+	if mf != _last_max_flash:
+		_last_max_flash = mf
+		flash_points_changed.emit(current_flash_points, mf)
+	var mb := get_max_brain_points()
+	if mb != _last_max_brain:
+		_last_max_brain = mb
+		brain_points_changed.emit(current_brain_points, mb)
+
+## Stat points spent on AGI / WIS (level-up points, sphere grid nodes) are
+## usable straight away: the pool gains what its maximum gained.
+func _grant_action_points_gained(flash_max_before: int, brain_max_before: int) -> void:
+	var df := get_max_flash_points() - flash_max_before
+	if df > 0:
+		current_flash_points += df
+		flash_points_changed.emit(current_flash_points, get_max_flash_points())
+	var db := get_max_brain_points() - brain_max_before
+	if db > 0:
+		current_brain_points += db
+		brain_points_changed.emit(current_brain_points, get_max_brain_points())
 
 func adjust_temp_hand(delta: int) -> void:
 	## Card-driven hand size changes (e.g. Try This ±2) — tracked separately so
@@ -2528,6 +2556,8 @@ func add_base_stat(stat_name: String, amount: int) -> void:
 
 func apply_sphere_grid_stat(stat_name: String, amount: int) -> void:
 	## Applies a stat bonus from an unlocked sphere grid node.
+	var flash_before := get_max_flash_points()
+	var brain_before := get_max_brain_points()
 	match stat_name:
 		"strength":
 			sphere_bonus_strength += amount
@@ -2548,6 +2578,7 @@ func apply_sphere_grid_stat(stat_name: String, amount: int) -> void:
 			sphere_bonus_determination += amount
 			determination += amount
 	recalculate_derived_stats()
+	_grant_action_points_gained(flash_before, brain_before)
 	stats_updated.emit()
 	print("[STATS] Sphere grid bonus: %s +%d" % [stat_name, amount])
 
@@ -2805,10 +2836,13 @@ func apply_stat_allocation(allocations: Dictionary) -> bool:
 		total += maxi(0, int(allocations[stat_name]))
 	if total <= 0 or total > unspent_stat_points:
 		return false
+	var flash_before := get_max_flash_points()
+	var brain_before := get_max_brain_points()
 	for stat_name in allocations:
 		var amount := int(allocations[stat_name])
 		if amount > 0:
 			add_base_stat(stat_name, amount)
+	_grant_action_points_gained(flash_before, brain_before)
 	unspent_stat_points -= total
 	stats_updated.emit()
 	print("[STATS] Allocated %d stat points (%d still banked): %s" % [total, unspent_stat_points, str(allocations)])

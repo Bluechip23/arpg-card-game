@@ -14,6 +14,9 @@ var _card_preview: PanelContainer = null
 var _showing: bool = false
 var _current_pile: String = ""  # "draw", "discard", or "jail"
 
+const CARD_UI_SCENE := preload("res://scenes/cards/card_ui.tscn")
+const FACE_SCALE := 1.5   # as the inventory's card window shows it
+
 
 func is_showing() -> bool:
 	return panel != null and panel.visible
@@ -87,23 +90,8 @@ func setup_panel() -> void:
 	_card_preview = PanelContainer.new()
 	_card_preview.name = "PilePopupCardPreview"
 	main.window_layer().add_child(_card_preview)
-	_card_preview.custom_minimum_size = Vector2(180, 0)
-	var preview_style := StyleBoxFlat.new()
-	preview_style.bg_color = Color(0.15, 0.15, 0.2, 0.98)
-	preview_style.border_width_left = 2
-	preview_style.border_width_right = 2
-	preview_style.border_width_top = 2
-	preview_style.border_width_bottom = 2
-	preview_style.border_color = Color(0.4, 0.55, 0.8)
-	preview_style.corner_radius_top_left = 4
-	preview_style.corner_radius_top_right = 4
-	preview_style.corner_radius_bottom_left = 4
-	preview_style.corner_radius_bottom_right = 4
-	preview_style.content_margin_left = 8.0
-	preview_style.content_margin_right = 8.0
-	preview_style.content_margin_top = 8.0
-	preview_style.content_margin_bottom = 8.0
-	_card_preview.add_theme_stylebox_override("panel", preview_style)
+	# No frame of its own: the card window and keyword boxes carry theirs.
+	_card_preview.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	EmeraldTheme.apply_in_game(_card_preview)
 	_card_preview.visible = false
 	_card_preview.z_index = 200
@@ -191,76 +179,77 @@ func _populate() -> void:
 		entry.mouse_exited.connect(_on_entry_unhovered)
 		_container.add_child(entry)
 
+## The hovered card as the inventory shows it (designer, 2026-12-09): the
+## full card face with its rarity, and beside it the keyword boxes and the
+## kinds of item it slots into (KeywordWindow).
 func _on_entry_hovered(card: Card, entry: Button) -> void:
 	for child in _card_preview.get_children():
+		_card_preview.remove_child(child)
 		child.queue_free()
 
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card_preview.add_child(row)
+
+	# Keywords on the left: the pile list sits on the right of the preview.
+	var kw_win := KeywordWindow.for_card(card)
+	if kw_win:
+		kw_win.z_index = 0
+		row.add_child(kw_win)
+
+	var card_box := PanelContainer.new()
+	card_box.name = "CardWindow"
+	card_box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.1, 0.1, 0.14, 0.95)
+	st.set_corner_radius_all(6)
+	st.set_border_width_all(2)
+	st.border_color = Color(1.0, 0.84, 0.0)
+	st.content_margin_left = 16
+	st.content_margin_right = 16
+	st.content_margin_top = 12
+	st.content_margin_bottom = 12
+	card_box.add_theme_stylebox_override("panel", st)
+	row.add_child(card_box)
 	var vbox := VBoxContainer.new()
-	_card_preview.add_child(vbox)
+	vbox.add_theme_constant_override("separation", 8)
+	card_box.add_child(vbox)
 
-	var name_lbl := Label.new()
-	name_lbl.text = card.card_name
-	name_lbl.add_theme_font_size_override("font_size", 16)
-	name_lbl.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
-	vbox.add_child(name_lbl)
+	var face_holder := Control.new()
+	face_holder.name = "CardFace"
+	# (+14: some frames' foot ornaments hang below the card's own box.)
+	face_holder.custom_minimum_size = Vector2(CardUI.CARD_W, CardUI.CARD_H) * FACE_SCALE + Vector2(0, 14)
+	face_holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vbox.add_child(face_holder)
+	var face: CardUI = CARD_UI_SCENE.instantiate()
+	face.scale = Vector2.ONE * FACE_SCALE
+	face_holder.add_child(face)
+	face.setup(card, 0)
+	face.pivot_offset = Vector2.ZERO
+	face.position = Vector2.ZERO
+	var kb = face.get_node_or_null("Panel/KeybindBadge")
+	if kb:
+		kb.visible = false
 
-	var type_lbl := Label.new()
-	type_lbl.text = card.card_type_name
-	type_lbl.add_theme_font_size_override("font_size", 12)
-	match card.card_type:
-		Card.CardType.ATTACK:
-			type_lbl.add_theme_color_override("font_color", Color(1, 0.3, 0.3))
-		Card.CardType.DEFENSE:
-			type_lbl.add_theme_color_override("font_color", Color(0.3, 0.5, 1))
-		Card.CardType.UTILITY:
-			type_lbl.add_theme_color_override("font_color", Color(0.3, 1, 0.3))
-		Card.CardType.POWER:
-			type_lbl.add_theme_color_override("font_color", Color(0.8, 0.5, 1.0))
-		Card.CardType.ENCHANTMENT:
-			type_lbl.add_theme_color_override("font_color", Color(0.2, 0.9, 0.8))
-	vbox.add_child(type_lbl)
+	var rarity_label := Label.new()
+	rarity_label.text = "Rarity: %s" % card.get_rarity_name()
+	rarity_label.add_theme_font_size_override("font_size", 11)
+	rarity_label.add_theme_color_override("font_color", card.get_rarity_color())
+	rarity_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(rarity_label)
 
-	var cost_lbl := Label.new()
-	if card.maintain_cost > 0:
-		cost_lbl.text = "Cost: %dM / %dT | Maintain: %dM" % [card.mana_cost, card.tempo_cost, card.maintain_cost]
-	else:
-		cost_lbl.text = "Cost: %dM / %dT" % [card.mana_cost, card.tempo_cost]
-	cost_lbl.add_theme_font_size_override("font_size", 12)
-	cost_lbl.add_theme_color_override("font_color", Color(0.6, 0.8, 1.0))
-	vbox.add_child(cost_lbl)
+	# A preview only: nothing in it takes the mouse.
+	for n in _card_preview.find_children("*", "Control", true, false):
+		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	if card.is_ranged:
-		var range_lbl := Label.new()
-		range_lbl.text = card.get_range_display()
-		range_lbl.add_theme_font_size_override("font_size", 12)
-		range_lbl.add_theme_color_override("font_color", Color(0.3, 0.8, 0.9))
-		vbox.add_child(range_lbl)
-	else:
-		var melee_lbl := Label.new()
-		melee_lbl.text = "Melee"
-		melee_lbl.add_theme_font_size_override("font_size", 12)
-		melee_lbl.add_theme_color_override("font_color", Color(0.8, 0.6, 0.3))
-		vbox.add_child(melee_lbl)
-
-	var sep := HSeparator.new()
-	vbox.add_child(sep)
-
-	var desc_lbl := RichTextLabel.new()
-	desc_lbl.bbcode_enabled = true
-	desc_lbl.text = card.description
-	desc_lbl.fit_content = true
-	desc_lbl.scroll_active = false
-	desc_lbl.custom_minimum_size = Vector2(160, 0)
-	desc_lbl.add_theme_font_size_override("normal_font_size", 13)
-	vbox.add_child(desc_lbl)
-
-	main._append_keyword_tooltips(vbox, card)
-
-	# Position preview to the left of the popup panel, near the hovered entry
+	# Left of the pile list, level with the hovered entry, kept on screen.
+	_card_preview.reset_size()
+	var psize: Vector2 = _card_preview.get_combined_minimum_size()
+	var screen: Vector2 = panel.get_viewport_rect().size
 	var entry_rect := entry.get_global_rect()
-	var preview_x := panel.position.x - _card_preview.size.x - 10
-	var preview_y = entry_rect.position.y
-	preview_y = max(preview_y, 4.0)
+	var preview_x: float = maxf(4.0, panel.global_position.x - psize.x - 10.0)
+	var preview_y: float = clampf(entry_rect.position.y - psize.y * 0.3, 4.0, maxf(4.0, screen.y - psize.y - 4.0))
 	_card_preview.global_position = Vector2(preview_x, preview_y)
 	_card_preview.visible = true
 

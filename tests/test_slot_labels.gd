@@ -66,6 +66,15 @@ func _initialize() -> void:
 		"a Crown / Gem / Pocket card fits helms, rings and belts")
 	_check(not shield.can_slot_card(multi), "…but not a shield (Buckler)")
 	_check(multi.card_keyword == Card.CardKeyword.CROWN, "the legacy single-label view reads the first label")
+	# What the keyword window's "Slots Into" box lists (2026-12-09).
+	_check(Array(multi.slot_item_names()) == ["Helms", "Rings", "Belts"],
+		"a Crown / Gem / Pocket card lists Helms, Rings, Belts (%s)" % [multi.slot_item_names()])
+	_check(slash.slot_item_names().is_empty(), "an unlabeled card lists no items")
+	var every_label_named := true
+	for kw in Card.CardKeyword.values():
+		if kw != Card.CardKeyword.NONE and not Card.SLOT_LABEL_ITEMS.has(kw):
+			every_label_named = false
+	_check(every_label_named, "every slot label names the items it fits")
 	multi.add_slot_labels([Card.CardKeyword.GEM, Card.CardKeyword.NONE])
 	_check(multi.slot_labels.size() == 3, "adding a duplicate or NONE changes nothing")
 
