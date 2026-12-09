@@ -1035,7 +1035,6 @@ func _on_enemy_entry_hovered(enemy_data: Dictionary, entry: PanelContainer) -> v
 	_add_detail_line(vbox, "Health: %d" % enemy_data["health"], Color(0.9, 0.3, 0.3))
 	if enemy_data["armor"] > 0:
 		_add_detail_line(vbox, "Armor: %d" % enemy_data["armor"], Color(0.7, 0.7, 0.7))
-	_add_detail_line(vbox, "Attack: %d" % enemy_data["damage"], Color(1.0, 0.5, 0.3))
 	if enemy_data.has("xp"):
 		_add_detail_line(vbox, "XP Reward: %d" % enemy_data["xp"], Color(0.5, 0.9, 0.5))
 	if enemy_data.has("summoned_by"):

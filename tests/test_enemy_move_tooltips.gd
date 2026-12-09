@@ -47,6 +47,7 @@ func _run() -> void:
 	await _t_rows_survive_refresh_and_mouse()
 	await _t_on_screen_both_sizes()
 	await _t_totem_keeps_about()
+	await _t_no_attack_row()
 	print("=== %d failure(s) ===" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -315,3 +316,21 @@ func _shot(tag: String, mv: String = "") -> void:
 	await _frames(4)
 	var img := get_root().get_texture().get_image()
 	img.save_png("%s/%s.png" % [dir, tag])
+
+func _t_no_attack_row() -> void:
+	print("-- no Attack row; live bonuses ride on the move (2026-12-09) --")
+	var troll := _spawn(Enemy.EnemyType.ARMORED_TROLL)
+	await _open(troll)
+	var labels: Array[String] = []
+	for n in _box._rows.find_children("*", "Label", true, false):
+		labels.append((n as Label).text)
+	_check(not labels.has("Attack"), "the inspect box has no Attack row (%s)" % [labels])
+	_box.hide_panel()
+	troll.queue_free()
+	var bug := _spawn(Enemy.EnemyType.BUGBEAR)
+	var info: Dictionary = EnemyMoveInfo.explain_for(bug, bug._get_action("bugbear_strike"))
+	_check(str(info.get("now", "")) == "%d damage (+%d first strike, ready)." % [bug.attack_damage + Enemy.BUGBEAR_FIRST_STRIKE, Enemy.BUGBEAR_FIRST_STRIKE],
+		"an untouched Bugbear's Strike says what it hits for now: %s" % info.get("now", ""))
+	var walk: Dictionary = EnemyMoveInfo.explain_for(bug, bug._get_action("move"))
+	_check(str(walk.get("now", "")) == "", "its walk says nothing of damage")
+	bug.queue_free()
