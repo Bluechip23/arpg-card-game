@@ -84,6 +84,10 @@ func _run() -> void:
 		sgu._open_detail_popup(target_id)
 		sgu._on_unlock_pressed()
 		_check(sgu.sphere_grid.get_node_by_id(target_id).unlocked, "the node unlocks on Player 2's grid")
+		# 2026-12-09: investing closes the click-popup; the hover box shows
+		# the node and goes with the mouse, like any hover.
+		_check(sgu._detail_panel == null and sgu._popup_node_id == -1, "the node's popup closes once invested")
+		_check(sgu._hovered_node_id == target_id and sgu.info_panel.visible, "...its hover box shows it instead")
 		_check(not p1_grid.get_node_by_id(target_id).unlocked, "Player 1's grid is untouched")
 		_check(sgu.sphere_inventory.get_count(SphereInventory.SphereType.SPHERE) == before_p2 - 1, "Player 2's sphere pays")
 		_check(p1_inv.get_count(SphereInventory.SphereType.SPHERE) == before_p1, "Player 1's spheres are untouched")

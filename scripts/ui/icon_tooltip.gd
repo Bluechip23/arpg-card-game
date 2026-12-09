@@ -49,3 +49,30 @@ static func make(icon: Texture2D, text: String, accent: Color = EmeraldTheme.GOL
 	lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(lbl)
 	return row
+
+## Dark yellow / gold: the colour of a note the player must not miss (a locked
+## passive's unlock rule).
+const NOTE_COLOR := Color(0.86, 0.66, 0.16)
+
+## A boxed note set apart from a tooltip's body: `text` in NOTE_COLOR inside
+## its own gold-framed panel, so it reads as a tooltip of its own.
+static func note_box(text: String) -> Control:
+	var frame := PanelContainer.new()
+	frame.name = "NoteBox"
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.10, 0.07, 0.01, 0.95)
+	st.border_color = NOTE_COLOR
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(5)
+	st.set_content_margin_all(8)
+	frame.add_theme_stylebox_override("panel", st)
+	var lbl := Label.new()
+	lbl.name = "Note"
+	lbl.text = text
+	lbl.theme_type_variation = &"TooltipLabel"
+	lbl.add_theme_color_override("font_color", NOTE_COLOR)
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.custom_minimum_size = Vector2(320, 0)
+	frame.add_child(lbl)
+	return frame

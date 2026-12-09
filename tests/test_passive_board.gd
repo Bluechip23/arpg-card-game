@@ -48,7 +48,7 @@ func _check_board(ui: SkillTreeUI, hero: String, painting: String, expect: Dicti
 		"%s: the painting fills the panel along one side at least" % hero)
 	_check(absf(art_rect.size.x / art_rect.size.y - 1774.0 / 887.0) < 0.01, "%s: the painting keeps its aspect" % hero)
 	_check(ui._board_view.get_node_or_null("BoardInfo") == null, "%s: no points box on the painting" % hero)
-	_check(ui.title_label.text == "PASSIVE TREE", "%s: the title reads PASSIVE TREE, no hero name (%s)" % [hero, ui.title_label.text])
+	_check(ui.title_label.text == "", "%s: the Passives tab shows no title (%s)" % [hero, ui.title_label.text])
 
 	# Left / right is judged against the middle of the four triangles (a
 	# board's gap need not be centred on the painting); top / bottom against
@@ -168,6 +168,28 @@ func _run() -> void:
 	# --- States: stage 1 open, later stages locked with nothing invested ---
 	_check(not _circle(ui, "Berserker", 0).disabled, "first passives are open")
 	_check(_circle(ui, "Berserker", 1).disabled and _circle(ui, "Warden", 2).disabled, "later passives start locked")
+	# 2026-12-09: the unlock rule rides in its own dark-gold box under the
+	# tooltip, in the designer's words.
+	var locked_btn := _circle(ui, "Berserker", 1) as IconTooltipButton
+	_check(locked_btn.tooltip_note == "Unlock once a total of 5 points are accumulated and invested in all level one passives combined.",
+		"a locked passive's note: %s" % locked_btn.tooltip_note)
+	var tip: Control = locked_btn._make_custom_tooltip(locked_btn.tooltip_text)
+	var note: Label = tip.find_child("Note", true, false) if tip else null
+	_check(note != null and note.get_theme_color("font_color") == IconTooltip.NOTE_COLOR, "...shown in its own gold box")
+	_check(not locked_btn.tooltip_text.contains("Unlock once"), "...not repeated in the passive's own text")
+	if tip:
+		tip.free()
+	_check((_circle(ui, "Berserker", 0) as IconTooltipButton).tooltip_note == "", "an open passive has no note")
+	# The art is a disc inside the ring, not the button's square icon.
+	var open_btn := _circle(ui, "Berserker", 0)
+	var pic: TextureRect = open_btn.get_node_or_null("PassiveIcon")
+	_check(open_btn.icon == null and pic != null and pic.material is ShaderMaterial,
+		"the passive's art is clipped round")
+	if pic:
+		var br0 := open_btn.get_global_rect()
+		var pr0 := pic.get_global_rect()
+		_check(pr0.size.x < br0.size.x - 6.0 and absf(pr0.get_center().x - br0.get_center().x) < 1.0,
+			"...inside the circle's ring")
 
 	# --- Investing through the board's circles ---
 	st.unspent_passive_points = 7
@@ -189,11 +211,10 @@ func _run() -> void:
 	_check(st.get_passive_level("redemption") == 1, "a newly opened second passive takes a point")
 	var pts: Button = ui._passive_pts_btn
 	_check(pts != null and pts.visible and pts.text == "Passive Points: %d" % st.unspent_passive_points,
-		"the points left read under the title, like Stat Points (%s)" % (pts.text if pts else "none"))
+		"the points left read at the top, like Stat Points (%s)" % (pts.text if pts else "none"))
 	var tr: Rect2 = ui.title_label.get_global_rect()
 	var pr: Rect2 = pts.get_global_rect()
-	_check(pr.position.y >= tr.position.y + tr.size.y * 0.5 and absf(pr.get_center().x - tr.get_center().x) < 2.0,
-		"...right below the title, centred")
+	_check(absf(pr.get_center().x - tr.get_center().x) < 2.0, "...centred")
 	_check(pts.get_theme_font_size("font_size") == ui._stat_alloc_btn.get_theme_font_size("font_size"), "in the Stat Points' format")
 
 	# --- Tabs still switch ---

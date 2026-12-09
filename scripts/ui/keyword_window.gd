@@ -4,7 +4,8 @@ extends PanelContainer
 ## A companion column that sits beside a card view — the chest loot modal,
 ## the card-inventory confirm popup — with a box per keyword the card
 ## carries (Burden, Sticky, Glut, Maintain, Arrow...) and what it does. The card face only has room for the word; this is where the player
-## learns what the word means without opening the help compendium.
+## learns what the word means without opening the help compendium. Last, a
+## "Slots Into" box lists the kinds of item the card can be slotted into.
 ##
 ## Usage (both call sites are synchronous builders, so placement is deferred
 ## inside this node):
@@ -17,19 +18,16 @@ const WIDTH := 280.0
 const KeywordBoxes = preload("res://scripts/ui/keyword_boxes.gd")
 const GAP := 10.0
 
-## Builds the window for `card`, or returns null when the card has no
-## keywords (so callers never show an empty box).
+## Builds the window for `card`: a box per keyword, then the kinds of item
+## the card slots into (KeywordBoxes.slots_box). Null only without a card.
 static func for_card(card: Card) -> KeywordWindow:
 	if card == null:
 		return null
-	var keywords: Array = card.get_matching_keywords()
-	if keywords.is_empty():
-		return null
 	var win := KeywordWindow.new()
-	win._build(keywords)
+	win._build(card.get_matching_keywords(), card)
 	return win
 
-func _build(keywords: Array) -> void:
+func _build(keywords: Array, card: Card = null) -> void:
 	name = "KeywordWindow"
 	custom_minimum_size = Vector2(WIDTH, 0)
 	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -44,6 +42,8 @@ func _build(keywords: Array) -> void:
 	add_child(vbox)
 	for kw in keywords:
 		vbox.add_child(KeywordBoxes.make_box(str(kw["keyword"]), str(kw["definition"]), WIDTH))
+	if card:
+		vbox.add_child(KeywordBoxes.slots_box(card, WIDTH))
 
 ## Park this window just right of `host` (same parent, top edges aligned),
 ## or on its left when the right side would leave the screen. Waits for the

@@ -51,6 +51,11 @@ func _pile_popup() -> void:
 	if entries.size() > 0 and entries[0] is Button:
 		entries[0].mouse_entered.emit()
 		_check(pp._card_preview.visible, "hover shows the card preview")
+		# 2026-12-09: as the inventory shows a card — its full face, its
+		# keywords, and the kinds of item it slots into.
+		_check(not pp._card_preview.find_children("*", "CardUI", true, false).is_empty(), "...the full card face")
+		var kw_win = pp._card_preview.find_child("KeywordWindow", true, false)
+		_check(kw_win != null and kw_win.find_child("SlotsInto", true, false) != null, "...with its keywords and a Slots Into box")
 		entries[0].mouse_exited.emit()
 		_check(not pp._card_preview.visible, "unhover hides it")
 	_main._discard_pile_btn.pressed.emit()

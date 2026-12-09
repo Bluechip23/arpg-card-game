@@ -46,14 +46,14 @@ func _run() -> void:
 	_check(inst.get_theme_stylebox("panel") is StyleBoxEmpty, "no drawn border round it")
 	_check(inst.title_bar.get_theme_stylebox("panel") is StyleBoxEmpty, "its title bar is bare, the painting shows")
 	_check(inst.desc_panel.get_theme_stylebox("panel") is StyleBoxEmpty, "its rules box is bare")
-	# No box behind the rules text (designer, 2026-11-15): the corner picture
-	# fades where a long text runs over it; a short one leaves it be.
+	# No box behind the rules text (designer, 2026-11-15); the corner picture
+	# sits at 80% transparency on every card (designer, 2026-12-09).
 	await process_frame
 	await process_frame
 	var wash_node: Panel = inst.get_node_or_null("Panel/TextWash")
 	_check(wash_node == null or not wash_node.visible, "no box behind the text")
 	var fade_node: Control = inst.get_node_or_null("Panel/TextFade")
-	_check(fade_node == null or not fade_node.visible, "a short text leaves the corner picture at full strength")
+	_check(fade_node != null and fade_node.visible, "a short text's corner picture is faded too")
 	var long_inst := _face("psionic_flow")
 	await process_frame
 	await process_frame

@@ -331,7 +331,9 @@ const FACE_LAYOUT := {
 	# 2026-11-16: the type bar and tempo strip thinner again, the art taller.
 	"badge": 0.85, "type_k": 0.4, "dots_k": 0.45, "dots_title_k": 0.6,
 	"title_rows": 2, "title_left": 26, "text_outline": 0,
-	"text_fade": {"mode": "picture", "fade": 0.55, "feather": 5},
+	# 2026-12-09: the rules box's picture always sits at 80% transparency
+	# (it read busy at full strength), not only under a long text.
+	"text_fade": {"mode": "picture", "fade": 0.8, "feather": 5, "always": true},
 }
 const TITLE_BAR_H := 23.0      # the name bar: two rows of NAME_DOUBLE_SIZE
 const TITLE_BAND_MIN := 6.0    # ...its plain inside never thinner than this
@@ -1192,7 +1194,8 @@ func _place_text_wash() -> void:
 ## stone round it keeps its look. {"fade": how dark (0-1), "feather": how
 ## far the fade runs off the text (card px), "lines": true to follow each
 ## line of text, false for the text's whole block; "mode": "picture" fades
-## the whole corner picture instead, and only when the text runs over it}.
+## the whole corner picture instead, only when the text runs over it unless
+## "always" is set}.
 const TEXT_FADE_SHADER := """
 shader_type canvas_item;
 render_mode blend_mul;
@@ -1244,7 +1247,8 @@ static var _text_fade_light_shader: Shader = null
 func _place_text_fade(host: Control) -> void:
 	var f: ColorRect = host.get_node_or_null("TextFade")
 	var plain: String = desc_label.get_parsed_text().strip_edges()
-	if plain == "":
+	var spec: Dictionary = face_layout["text_fade"]
+	if plain == "" and not (spec.get("mode", "") == "picture" and spec.get("always", false)):
 		if f:
 			f.visible = false
 		return
@@ -1261,7 +1265,6 @@ func _place_text_fade(host: Control) -> void:
 		host.add_child(f)
 		host.move_child(f, 1)   # over the frame, under the text
 	(f.material as ShaderMaterial).shader = _text_fade_light_shader if _frame.get("ink_dark", false) else _text_fade_shader
-	var spec: Dictionary = face_layout["text_fade"]
 	var feather: float = float(spec.get("feather", 8.0))
 	var xf: Transform2D = host.get_global_transform().affine_inverse() * desc_label.get_global_transform()
 	var origin: Vector2 = xf.origin
@@ -1270,7 +1273,7 @@ func _place_text_fade(host: Control) -> void:
 	if spec.get("mode", "") == "picture":
 		# The whole corner picture fades, but only when the text runs over
 		# it: a text that fits beside the picture leaves it at full strength.
-		if not _desc_over_picture:
+		if not _desc_over_picture and not spec.get("always", false):
 			f.visible = false
 			return
 		var pxf: Transform2D = host.get_global_transform().affine_inverse() * desc_panel.get_global_transform()
