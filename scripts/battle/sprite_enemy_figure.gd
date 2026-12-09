@@ -1391,8 +1391,32 @@ func _lit_tint() -> Color:
 	var c := _tint
 	if _highlighted:
 		c = Color(_tint.r * 1.45, _tint.g * 1.45, _tint.b * 1.25, _tint.a)
+	if _warn_color.a > 0.0:
+		# The slow danger blink: eases into the warning colour and back.
+		var k: float = 0.5 - 0.5 * cos(_time * TAU / WARN_BLINK_PERIOD)
+		var hot := Color(_warn_color.r * 1.6, _warn_color.g * 1.6, _warn_color.b * 1.6, c.a)
+		c = c.lerp(hot, WARN_BLINK_DEPTH * k)
 	c.a *= _ghost_alpha
 	return c
+
+
+## Slow danger blink while a hit is aimed at this enemy (the damage preview):
+## red = the hit will kill it, yellow = it will crit. Transparent clears it.
+const WARN_BLINK_PERIOD := 1.2   # seconds per blink — slow, not a flash
+const WARN_BLINK_DEPTH := 0.65
+const WARN_LETHAL := Color(1.0, 0.12, 0.1)
+const WARN_CRIT := Color(1.0, 0.85, 0.15)
+var _warn_color := Color(0, 0, 0, 0)
+
+func set_warn_blink(color: Color) -> void:
+	if color == _warn_color:
+		return
+	_warn_color = color
+	if _sprite:
+		_sprite.modulate = _lit_tint()
+
+func get_warn_blink() -> Color:
+	return _warn_color
 
 
 func _process(delta: float) -> void:
@@ -1401,6 +1425,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _target_state != 0:
 		_sync_outline()
+	if _warn_color.a > 0.0:
+		_sprite.modulate = _lit_tint()
 	if _cp_mode:
 		_cp_step(delta)
 		return

@@ -416,7 +416,9 @@ func _create_portrait_square(enemy: Enemy, sz: float) -> PanelContainer:
 	return panel
 
 func _on_portrait_gui_input(event: InputEvent, enemy: Enemy) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	# Left or right click opens the enemy's side window.
+	if event is InputEventMouseButton and event.pressed \
+			and (event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT):
 		enemy_clicked.emit(enemy)
 
 func _on_portrait_hover(enemy: Enemy) -> void:
@@ -451,23 +453,9 @@ func _create_info_column(enemy: Enemy, font_sz: int) -> VBoxContainer:
 		arm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vbox.add_child(arm)
 
-	# Tempo / action
-	var tempo = Label.new()
-	var shown: Dictionary = enemy.get_display_action()
-	var tempo_color := Color(0.7, 0.7, 0.9)
-	if shown.is_empty():
-		tempo.text = "Idle"
-	elif str(shown["kind"]) == "channel":
-		tempo.text = "Channeling %s %d/%d" % [shown["label"], shown["counter"], shown["cost"]]
-		tempo_color = Enemy.ACTION_COLOR_CHANNEL
-	else:
-		tempo.text = "%s %d/%d" % [shown["label"], shown["counter"], shown["cost"]]
-		if str(shown["kind"]) == "async":
-			tempo_color = Enemy.ACTION_COLOR_ASYNC
-	tempo.add_theme_font_size_override("font_size", font_sz - 1)
-	tempo.add_theme_color_override("font_color", tempo_color)
-	tempo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(tempo)
+	# No move / action line here (designer, 2026-12-09): the side window a
+	# click opens lists every move, and the tempo strip beside the portrait
+	# already shows the next action coming.
 
 	# Status icons
 	var effects = enemy.get_active_effects()

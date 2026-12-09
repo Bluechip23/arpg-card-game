@@ -260,15 +260,16 @@ func _t_discard_and_exacerbate() -> void:
 	_check(gone == 1, "Discard discards one random card from the hand (%d gone)" % gone)
 	_check(dm.true_discards_this_cycle == 1, "Discard's discard counts as a card discarded this cycle (%d)" % dm.true_discards_this_cycle)
 	_check(dm.discard_pile.size() == pile0 + 2, "the discarded card and Discard itself are in the discard pile")
-	# Exacerbate Wounds: 3 per card discarded this cycle (2 now).
+	# Exacerbate Wounds: the stat-scaled 3 per card discarded this cycle
+	# (designer, 2026-12-09), 2 cards now.
 	dm.hand.append(Card.create_by_id("block"))
 	dm.discard_card_from_hand(dm.hand[dm.hand.size() - 1])
 	var en := _spawn(Vector2i(1, 0))
 	var ew := Card.create_by_id("exacerbate_wounds")
-	var want: int = stats.get_effective_physical_damage(6)
+	var want: int = 2 * Card.exacerbate_per_card(stats)
 	r = _play(ew, en)
 	_check(_costs(r, 0, 7), "Exacerbate Wounds costs 0 mana / 7 tempo (%s)" % _cost_str(r))
-	_check(_lost(en) == want, "Exacerbate Wounds deals 3 x 2 discards through the STR pipeline (%d, want %d)" % [_lost(en), want])
+	_check(_lost(en) == want, "Exacerbate Wounds deals the STR-scaled 3 x 2 discards (%d, want %d)" % [_lost(en), want])
 	_check(not ew.is_ranged, "Exacerbate Wounds is melee without a bow (Conditional)")
 
 func _t_djinn_wish() -> void:
