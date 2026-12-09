@@ -21,6 +21,10 @@ var _entries: Dictionary = {}  # Label3D -> Label
 # minimum-size pass, so they are written only when the value moved; the
 # position still follows the 3D node every frame.
 var _applied: Dictionary = {}  # Label3D -> [text, px, color, outline_px, outline_color]
+## Pictures a Label3D asks to have drawn after its text (meta OVERLAY_ICONS:
+## an Array of Texture2D) — the skull / d20 beside a damage preview.
+const OVERLAY_ICONS := "overlay_icons"
+var _icons: Dictionary = {}  # Label3D -> Array[TextureRect]
 
 
 func setup(root: Node, project: Callable) -> void:
@@ -126,6 +130,57 @@ func _process(_delta: float) -> void:
 		if l.fixed_size:
 			off = Vector2(l.offset.x, -l.offset.y) / WorldText.SUPERSAMPLE
 		ui.position = (p - sz * 0.5 + off).round()
+		_place_icons(l, ui, px)
 	for l in dead:
+		for r in _icons.get(l, []):
+			if is_instance_valid(r):
+				r.queue_free()
+		_icons.erase(l)
 		_entries.erase(l)
 		_applied.erase(l)
+	# A hidden label hides its pictures too.
+	for l in _icons.keys():
+		if is_instance_valid(l) and not (_entries.has(l) and _entries[l].visible):
+			for r in _icons[l]:
+				r.visible = false
+
+
+## Lay the label's pictures (OVERLAY_ICONS) in a row after its text, each a
+## little taller than the text and centred on it.
+func _place_icons(l: Label3D, ui: Label, px: int) -> void:
+	var want: Array = l.get_meta(OVERLAY_ICONS, []) if l.has_meta(OVERLAY_ICONS) else []
+	var rects: Array = _icons.get(l, [])
+	if want.is_empty() and rects.is_empty():
+		return
+	while rects.size() < want.size():
+		var r := TextureRect.new()
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		add_child(r)
+		rects.append(r)
+	_icons[l] = rects
+	var side: float = roundf(px * 1.35)
+	var x: float = ui.position.x + ui.size.x + roundf(px * 0.15)
+	var cy: float = ui.position.y + ui.size.y * 0.5
+	for i in rects.size():
+		var r: TextureRect = rects[i]
+		if i >= want.size():
+			r.visible = false
+			continue
+		r.texture = want[i]
+		r.size = Vector2(side, side)
+		r.position = Vector2(x, cy - side * 0.5).round()
+		r.modulate = Color(1, 1, 1, l.modulate.a)
+		r.visible = true
+		x += side + roundf(px * 0.1)
+
+
+## The pictures currently drawn beside `l` (tests).
+func icons_for(l: Label3D) -> Array:
+	var out: Array = []
+	for r in _icons.get(l, []):
+		if is_instance_valid(r) and r.visible:
+			out.append(r.texture)
+	return out

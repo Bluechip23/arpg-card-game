@@ -809,10 +809,11 @@ func _make_cost_badge(host: Node, icon_path: String, pos: Vector2, num_y_bias: f
 
 var _slot_badge: Control = null
 
-## Slotted-card chip: the red dot plus a small glyph of the item TYPE holding
-## this card (kite shield for shields, bow for bows, sword for swords, ring
-## for rings, …). Hangs off the card's left edge below the mana badge. Pass
-## null to remove it.
+## Slotted-card chip: the red dot plus the inventory's own slot icon for the
+## item holding this card (the same icon its equipment cell shows: shield,
+## bow, sword, ring, …). A mythic shows a miniature of its own picture
+## instead. Hangs off the card's left edge below the mana badge. Pass null to
+## remove it.
 func set_slotted_item(item) -> void:
 	if _slot_badge and is_instance_valid(_slot_badge):
 		_slot_badge.queue_free()
@@ -822,8 +823,7 @@ func set_slotted_item(item) -> void:
 	var host: Node = get_node_or_null("Panel")
 	if host == null:
 		return
-	var key: String = UIGlyphs.item_glyph_key(item)
-	var tex: Texture2D = UIGlyphs.get_glyph(key)
+	var tex: Texture2D = slot_badge_texture(item)
 	if tex == null:
 		return
 	var chip := PanelContainer.new()
@@ -855,13 +855,35 @@ func set_slotted_item(item) -> void:
 	dot.add_theme_stylebox_override("panel", dst)
 	row.add_child(dot)
 	var icon := TextureRect.new()
+	icon.name = "SlotIcon"
 	icon.texture = tex
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.custom_minimum_size = Vector2(UIGlyphs.SZ, UIGlyphs.SZ)
+	# The inventory icons (32/64 texels) and the mythics' painted art (128)
+	# are all shrunk here, so they are filtered smoothly, not nearest.
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	icon.custom_minimum_size = Vector2(SLOT_BADGE_ICON, SLOT_BADGE_ICON)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(icon)
 	_slot_badge = chip
+
+const SLOT_BADGE_ICON := 22.0
+
+## The picture on the slotted-card chip: a mythic's own art when it has
+## some, else the inventory's slot icon for the item's type (a weapon's own
+## shape), else the old UI glyph.
+static func slot_badge_texture(item) -> Texture2D:
+	if item == null:
+		return null
+	if item.has_method("get_appearance_texture"):
+		var art: Texture2D = item.get_appearance_texture()
+		if art:
+			return art
+	var subtype: int = item.weapon_subtype if item.item_type == ItemData.ItemType.WEAPON else -1
+	var tex: Texture2D = ItemSilhouette.icon_for(item.item_type, subtype)
+	if tex:
+		return tex
+	return UIGlyphs.get_glyph(UIGlyphs.item_glyph_key(item))
 
 
 ## Small "TO" (Trials of Olorin) monogram seal in the middle of the card,
@@ -1071,7 +1093,7 @@ func _update_description() -> void:
 	var text: String = _card.get_display_description(effective)
 	if _frame.get("ink_dark", false):
 		# The light greens and reds read on the dark box, not the parchment.
-		text = text.replace("#8be98b", "#1d6b1d").replace("#ff9c9c", "#9a1d16") \
+		text = text.replace("#8be98b", "#1d6b1d").replace("#ff9c9c", "#9a1d16").replace("#ffd75a", "#7a4f00") \
 			.replace("[color=green]", "[color=#1d6b1d]").replace("[color=red]", "[color=#9a1d16]")
 	desc_label.text = text
 	_fit_description()
@@ -1378,6 +1400,10 @@ func _rows_h(font: Font, w: float, fs: int) -> float:
 	var full: float = font.get_multiline_string_size(name_label.text, HORIZONTAL_ALIGNMENT_CENTER, w, fs).y
 	var rows := roundi(full / font.get_height(fs))
 	return full + (rows - 1) * NAME_ROWS_TIGHT
+
+## Re-reads the card's numbers (a counting card's live count, say).
+func refresh_description() -> void:
+	_update_description()
 
 func update_chance_display() -> void:
 	# Called when RNG re-rolls happen - update the description colors

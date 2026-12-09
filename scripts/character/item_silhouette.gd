@@ -112,6 +112,11 @@ func _layout_icon() -> void:
 
 ## The pack icon for this slot, or null when only a drawn shape exists.
 func _icon() -> Texture2D:
+	return icon_for(item_type, weapon_subtype)
+
+## The inventory's slot icon for an item type (and weapon subtype), or null
+## when only a drawn shape exists. Shared with the slotted-card badge.
+static func icon_for(item_type: int, weapon_subtype: int = -1) -> Texture2D:
 	var key = item_type
 	if item_type == 6 and weapon_subtype >= 0:
 		key = "w%d" % weapon_subtype

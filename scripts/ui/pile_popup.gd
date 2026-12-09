@@ -15,7 +15,7 @@ var _showing: bool = false
 var _current_pile: String = ""  # "draw", "discard", or "jail"
 
 const CARD_UI_SCENE := preload("res://scenes/cards/card_ui.tscn")
-const FACE_SCALE := 1.5   # as the inventory's card window shows it
+const FACE_SCALE := 1.75   # as the inventory's card window shows it
 
 
 func is_showing() -> bool:
@@ -201,15 +201,8 @@ func _on_entry_hovered(card: Card, entry: Button) -> void:
 	var card_box := PanelContainer.new()
 	card_box.name = "CardWindow"
 	card_box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.1, 0.1, 0.14, 0.95)
-	st.set_corner_radius_all(6)
-	st.set_border_width_all(2)
-	st.border_color = Color(1.0, 0.84, 0.0)
-	st.content_margin_left = 16
-	st.content_margin_right = 16
-	st.content_margin_top = 12
-	st.content_margin_bottom = 12
+	# No box round the card (designer, 2026-12-09), as in the inventory.
+	var st := StyleBoxEmpty.new()
 	card_box.add_theme_stylebox_override("panel", st)
 	row.add_child(card_box)
 	var vbox := VBoxContainer.new()
@@ -234,8 +227,10 @@ func _on_entry_hovered(card: Card, entry: Button) -> void:
 
 	var rarity_label := Label.new()
 	rarity_label.text = "Rarity: %s" % card.get_rarity_name()
-	rarity_label.add_theme_font_size_override("font_size", 11)
+	rarity_label.add_theme_font_size_override("font_size", 13)
 	rarity_label.add_theme_color_override("font_color", card.get_rarity_color())
+	rarity_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	rarity_label.add_theme_constant_override("outline_size", 5)
 	rarity_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(rarity_label)
 

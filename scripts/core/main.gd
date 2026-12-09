@@ -20,6 +20,7 @@ const KeywordBoxes = preload("res://scripts/ui/keyword_boxes.gd")
 @onready var debuff_bar: DebuffBarUI = $UI/DebuffBar
 @onready var hand_container: Control = $UI/HandArea/HandContainer
 var draw_label: Label = null     # re-pointed at the pile buttons in _setup_deck_info_vertical
+var _draw_count_label: Label = null   # the draw pile's card count, bottom-left of its button
 var discard_label: Label = null
 var _draw_pile_btn: Button = null       # left draw pile button (for its tooltip)
 var _pile_passive_icon: PilePassiveIcon = null  # Cory's gauntlet-mana / Jeremy's ring-double clock beside the pile
@@ -1198,32 +1199,54 @@ var _damage_preview_enemy: Enemy = null
 var _sidebar_hover_active: bool = false  # True while sidebar portrait is driving hover
 
 func _update_damage_preview() -> void:
-	## Show/hide damage preview number above hovered enemy when a card is selected.
+	## The damage number over every enemy the armed card or attack would hit:
+	## the enemy under the cursor for a single-target card, the basic attack
+	## or a quiver shot; every enemy inside the shape for an area card. A
+	## killing hit adds the skull and a slow red blink, a crit the d20 and a
+	## slow yellow blink (preview_card_on_enemy).
+	var shown := {}
+	for pair in _damage_preview_targets():
+		var e: Enemy = pair[1]
+		if shown.has(e):
+			continue
+		var p: Dictionary = preview_card_on_enemy(pair[0], e)
+		if p.is_empty():
+			continue
+		e.show_damage_preview(p["health"], p["armor"], p["lethal"], p["crit"])
+		shown[e] = true
+	for e in _damage_preview_enemies:
+		if is_instance_valid(e) and not shown.has(e):
+			e.hide_damage_preview()
+	_damage_preview_enemies = shown.keys()
+	_damage_preview_enemy = _damage_preview_enemies[0] if _damage_preview_enemies.size() == 1 else null
+
+var _damage_preview_enemies: Array = []
+
+## [card, enemy] pairs the preview should read (card null = the basic
+## attack). Mirrors what _update_target_marks outlines.
+func _damage_preview_targets() -> Array:
+	var out: Array = []
+	if enemy_spawner == null or deck_manager == null:
+		return out
+	var card: Card = null
+	if selected_card_index >= 0 and selected_card_index < deck_manager.hand.size():
+		card = deck_manager.hand[selected_card_index]
+	elif _pending_quiver_card != null and _pending_quiver_target_type == "enemy":
+		card = _pending_quiver_card
+	if card and card.is_aoe and aoe_indicator and aoe_indicator.visible:
+		for e in enemy_spawner.get_living_enemies():
+			if is_instance_valid(e) and not e.is_hidden() and aoe_indicator._is_enemy_in_aoe(e):
+				out.append([card, e])
+		return out
 	var hovered := _prev_battlefield_hover
-	var should_show := (
-		selected_card_index >= 0
-		and selected_card_index < deck_manager.hand.size()
-		and hovered != null
-		and is_instance_valid(hovered)
-		and hovered.is_alive()
-	)
-
-	if should_show:
-		var card := deck_manager.hand[selected_card_index]
-		if card.card_type == Card.CardType.ATTACK and card.base_damage > 0 and "enemy" in card.target_types:
-			var preview := calculate_damage_preview_split(card, hovered)
-			if preview["health"] > 0 or preview["armor"] > 0:
-				# Hide previous enemy's preview if switching targets
-				if _damage_preview_enemy and _damage_preview_enemy != hovered and is_instance_valid(_damage_preview_enemy):
-					_damage_preview_enemy.hide_damage_preview()
-				hovered.show_damage_preview(preview["health"], preview["armor"])
-				_damage_preview_enemy = hovered
-				return
-
-	# Hide preview if conditions not met
-	if _damage_preview_enemy and is_instance_valid(_damage_preview_enemy):
-		_damage_preview_enemy.hide_damage_preview()
-		_damage_preview_enemy = null
+	if hovered == null or not is_instance_valid(hovered) or not hovered.is_alive() or hovered.is_hidden():
+		return out
+	if card:
+		if "enemy" in card.target_types:
+			out.append([card, hovered])
+	elif _basic_attack_pending:
+		out.append([null, hovered])
+	return out
 
 # Hovering a status circle above an enemy opens the same hover window the
 # HUD badges use: what the effect does and how long is left (live).
@@ -2488,6 +2511,21 @@ func _setup_deck_info_vertical() -> void:
 	_draw_pile_btn = draw_pair[0]
 	draw_label = draw_pair[1]
 	_draw_pile_btn.pressed.connect(_pile_popup.toggle.bind("draw"))
+	# The cards left in the draw pile, yellow, in the face's bottom-left
+	# corner (designer, 2026-12-09) — the green number is the tempo to the
+	# next draw, this one the pile itself.
+	_draw_count_label = Label.new()
+	_draw_count_label.name = "DrawButtonCount"
+	_draw_count_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_draw_count_label.add_theme_font_size_override("font_size", 14)
+	_draw_count_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.25))
+	_draw_count_label.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.03))
+	_draw_count_label.add_theme_constant_override("outline_size", 5)
+	_draw_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_draw_count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_draw_count_label.position = Vector2(4, 33)
+	_draw_count_label.size = Vector2(24, 18)
+	_draw_pile_btn.add_child(_draw_count_label)
 
 	# The draw pile sits in a row with a small ⓘ button beside it. Clicking ⓘ
 	# opens a small popup with max/current hand size and any active overflow
@@ -3820,6 +3858,16 @@ func _setup_unit_tracker() -> void:
 	# Connect hover signals for bidirectional highlighting
 	unit_tracker.enemy_hovered.connect(_on_tracker_enemy_hovered)
 	unit_tracker.enemy_unhovered.connect(_on_tracker_enemy_unhovered)
+
+## Right-click on the map: the enemy under the cursor (the same pick the
+## hover glow and every aimed click use) opens its side window. True when
+## one was there.
+func _inspect_enemy_under_mouse() -> bool:
+	var e := enemy_under_mouse()
+	if e == null or not is_instance_valid(e) or not e.is_alive():
+		return false
+	_on_tracker_enemy_clicked(e)
+	return true
 
 func _on_tracker_enemy_clicked(enemy: Enemy) -> void:
 	if enemy_inspect_ui:
@@ -6079,6 +6127,10 @@ func _on_tempo_advanced(global_total: int, amount: int) -> void:
 
 	# Card draw is tracked by draw_timer against its own tempo interval
 	draw_timer.process_tempo(amount)
+	_refresh_live_count_faces()
+	# The draw pile's green countdown (and its card count) follow every tempo
+	# step, not only the card events that refresh the deck info.
+	_update_draw_label()
 
 	# Process pillar durations
 	_process_pillars(amount)
@@ -7382,6 +7434,7 @@ func _on_hand_updated() -> void:
 	if hand_card_preview:
 		hand_card_preview.visible = false
 	_current_hand_hover_index = -1
+	_update_draw_label()   # the pile's card count moves with every draw
 	# Release Soul's Drain follows the card in and out of the hand.
 	if player and deck_manager and player.get_buff_manager():
 		_sync_held_drain(player.get_buff_manager().debuff_manager)
@@ -8823,6 +8876,8 @@ func _update_draw_label() -> void:
 	if draw_label:
 		# The small number is how many tempo until the next draw.
 		draw_label.text = "%d" % int(tempo_until)
+	if _draw_count_label:
+		_draw_count_label.text = "%d" % deck_manager.get_draw_pile_size()
 	if _draw_pile_btn:
 		_draw_pile_btn.tooltip_text = "Draw pile: %d card(s)\nNext draw in %d tempo" % [deck_manager.get_draw_pile_size(), int(tempo_until)]
 	if _hand_info_popup and _hand_info_popup.visible:
@@ -9042,6 +9097,15 @@ func _update_card_closeup() -> void:
 	var kb = face.get_node_or_null("Panel/KeybindBadge")
 	if kb:
 		kb.visible = false
+	# Its keywords beside it, ending with the kinds of item it slots into
+	# (designer, 2026-12-09), as the inventory shows a card.
+	var kw := KeywordWindow.for_card(want)
+	if kw:
+		kw.name = "CloseupKeywords"
+		kw.z_index = 0
+		holder.add_child(kw)
+		kw.position = Vector2(w + 10.0, 0.0)
+		_ignore_mouse_tree(kw)
 	# Fade in, so it reads as the card lifted up to the eye.
 	holder.modulate.a = 0.0
 	holder.create_tween().tween_property(holder, "modulate:a", 1.0, 0.12)
@@ -9166,45 +9230,263 @@ func calculate_damage_preview(card: Card, target_enemy: Enemy) -> int:
 	## its armor). Returns 0 for non-damaging cards.
 	return calculate_damage_preview_split(card, target_enemy)["health"]
 
-func calculate_damage_preview_split(card: Card, target_enemy: Enemy) -> Dictionary:
+func calculate_damage_preview_split(card: Card, target_enemy: Enemy, crit: bool = false) -> Dictionary:
 	## Calculate the estimated damage a card would deal to a target enemy, split
 	## into what its armor would take and what reaches health:
 	## {"armor": int, "health": int}. Mirrors the damage pipeline without side
-	## effects (no consuming buffs). Both 0 for non-damaging cards.
+	## effects (no consuming buffs). Both 0 for non-damaging cards. `crit`
+	## previews the hit as a crit (see preview_card_on_enemy).
 	var none := {"armor": 0, "health": 0}
-	if card.base_damage <= 0 or card.card_type != Card.CardType.ATTACK:
+	if card == null or not target_enemy or not is_instance_valid(target_enemy) or target_enemy.is_dead:
 		return none
-	if not target_enemy or not is_instance_valid(target_enemy) or target_enemy.is_dead:
-		return none
-
 	if not player.get_stats():
 		return none
+	var hits: Array = _preview_hits(card, target_enemy, crit)
+	if hits.is_empty():
+		return none
 	var buff_mgr := player.get_buff_manager()
-	# High Ground is for every ranged offensive card, attack or spell
-	# (designer, 2026-10-30).
-	var is_ranged_offensive := card.is_ranged and card.is_offensive()
-
-	# High Ground is the one position-dependent flat the vacuum number skips;
-	# feed it through the shared pipeline so Cursed still reduces it.
-	var high_ground := 0
-	if is_ranged_offensive and _has_high_ground(player.position, target_enemy):
-		high_ground = 4
-
-	# Full player-side pipeline, shared with the card-face numbers.
-	var total_damage = _card_player_damage(card, high_ground)
-
-	# Premeditated: the first card at an enemy Premeditated exposed carries
-	# its +15 onto the hit (Card._execute_card moves it onto the next hit).
-	total_damage += target_enemy.premeditated_card_bonus
-	if card.card_id == "overload":
-		total_damage += NewCardsF.overload_bonus(target_enemy)  # +3 per 5 Shock on it
-
 	# Enemy side, exactly as take_damage will run it: resistances, lowered
 	# defense, Eat / Solemn Independence, Brace, the pending Premeditated
 	# bonus, Marked, the Narashimha aura, Vulnerable, Jordan 1s, Armor Break
-	# and armor.
+	# and armor. Cards that hand the enemy a raw number (Shield Slam, Huck,
+	# God of Thunder...) call take_damage without a type: physical.
 	var armor_break: bool = buff_mgr != null and buff_mgr.has_armor_break()
-	return target_enemy.preview_player_hit(total_damage, card.damage_type, armor_break)
+	var dtype: int = card.damage_type
+	if card.card_id in PREVIEW_UNTYPED:
+		dtype = DamageTypes.Type.PHYSICAL
+	elif card.card_id == "chain_lightning":
+		dtype = DamageTypes.Type.LIGHTNING
+	# Each hit of a volley meets the armor the hits before it left.
+	var out := {"armor": 0, "health": 0}
+	var armor_before: int = target_enemy.current_armor
+	for h in hits:
+		if int(h) <= 0:
+			continue
+		var p: Dictionary = target_enemy.preview_player_hit(int(h), dtype, armor_break)
+		out["armor"] += int(p["armor"])
+		out["health"] += int(p["health"])
+		target_enemy.current_armor = maxi(0, target_enemy.current_armor - int(p["armor"]))
+	target_enemy.current_armor = armor_before
+	return out
+
+## Multi-hit cards: how many times they strike one target.
+const PREVIEW_VOLLEYS := {"crash_from_the_sea": 4, "multishot": 3, "exhausted_assault": 3}
+
+## The player-side damage of each hit the card would land on `target_enemy`
+## (one entry for a single hit, several for a volley). The pre-rolled crit
+## rides the first hit; Strengthen is spent a charge per hit.
+func _preview_hits(card: Card, target_enemy: Enemy, crit: bool) -> Array:
+	match card.card_id:
+		"crash_from_the_sea", "multishot", "exhausted_assault":
+			# Later hits roll their own crit: shown only when it is certain
+			# (multishot adds 10% per arrow).
+			var out: Array = []
+			var bm := player.get_buff_manager()
+			var step: int = 10 if card.card_id == "multishot" else 0
+			for i in int(PREVIEW_VOLLEYS[card.card_id]):
+				var c: bool = crit if i == 0 else (bm != null and bm.crit_chance(step * (i + 1), 1, 1) >= 100.0)
+				out.append(_preview_roll(card, card.base_damage, false, c, target_enemy, i))
+			return out
+		"energizer":
+			var first := _preview_player_damage(card, target_enemy, crit)
+			var plain := _preview_player_damage(card, target_enemy, false) - _preview_strengthen(0)
+			var out: Array = [first]
+			for i in range(1, NewCardsF.ENERGIZER_HITS):
+				out.append(plain + _preview_strengthen(i))
+			return out
+		"oops":
+			# One rolled hit, repeated: the pre-rolled count (30% 5, 40% 3,
+			# 30% 2); not rolled yet = the fewest.
+			var hit := _preview_roll(card, card.base_damage, false, crit, target_enemy)
+			var n := 2
+			match card.rng_selected_index:
+				0: n = 5
+				1: n = 3
+			var out: Array = []
+			for i in n:
+				out.append(hit)
+			return out
+		"worst_that_could_happen":
+			var out: Array = [_preview_roll(card, 5, false, crit, target_enemy)]
+			if card.rng_selected_index == 0:
+				out.append(15)   # the pre-rolled +15 rider, its own raw hit
+			return out
+	var d := _preview_player_damage(card, target_enemy, crit)
+	return [d] if d > 0 else []
+
+## Strengthen on the i-th hit of a play: every timed Strengthen, and each
+## charged one that still has a charge left by then.
+func _preview_strengthen(hit_index: int) -> int:
+	var bm := player.get_buff_manager()
+	if bm == null:
+		return 0
+	var total := 0
+	for st in bm.get_buffs(Buff.BuffType.STRENGTHEN):
+		if st.charges <= 0 or st.charges > hit_index:
+			total += st.value
+	return total
+
+## Cards main lands with a plain take_damage (no crit roll): physical.
+const PREVIEW_UNTYPED := ["exposed_artery", "shield_slam", "huck", "god_of_thunder",
+	"the_nibelung_curse", "choke", "parry", "worms_armageddon", "bouncing_shield"]
+## Cards whose hit never rolls a crit.
+const PREVIEW_NO_CRIT := ["exposed_artery", "shield_slam", "huck", "god_of_thunder",
+	"the_nibelung_curse", "choke", "parry", "worms_armageddon", "bouncing_shield", "chain_lightning",
+	"sprinkle_bomb", "balistic_arrow", "surrounding_ice", "ice_grenade"]
+
+## Whether the card's hit rolls a crit: everything that deals damage through
+## the shared roll, but not the cards above.
+func preview_card_can_crit(card: Card) -> bool:
+	return card != null and not (card.card_id in PREVIEW_NO_CRIT)
+
+## The player-side damage one card would put on `target_enemy` (before the
+## enemy's own resistances and armor), 0 when the card deals it nothing.
+## Cards whose damage is not their printed base (Exacerbate Wounds, Blade
+## Barrage, Shield Slam...) work their number out as their executor does.
+func _preview_player_damage(card: Card, target_enemy: Enemy, crit: bool = false) -> int:
+	var stats := player.get_stats()
+	var buff_mgr := player.get_buff_manager()
+	var strengthen: int = buff_mgr.get_strengthen_bonus() if buff_mgr else 0
+	match card.card_id:
+		"exacerbate_wounds":
+			var ew: int = deck_manager.true_discards_this_cycle * Card.exacerbate_per_card(stats) + card.bonus_damage + strengthen
+			return _preview_finish_roll(ew, crit, target_enemy) if ew > 0 else 0
+		"last_breath":   # 3 per 10 mana, the whole pool
+			return _preview_roll(card, floori(int(stats.current_mana) * 0.3), false, crit, target_enemy)
+		"blade_barrage":
+			var attacks := 0
+			for c in deck_manager.hand:
+				if c != card and c.is_attack():   # it has left the hand when it lands
+					attacks += 1
+			return _preview_roll(card, attacks * 10, false, crit, target_enemy) if attacks > 0 else 0
+		"energy_ball":
+			return _preview_roll(card, card.damage, true, crit, target_enemy) if card.damage > 0 else 0
+		"exposed_artery":
+			if target_enemy.max_health <= 0:
+				return 0
+			var missing := float(target_enemy.max_health - target_enemy.current_health) / float(target_enemy.max_health) * 100.0
+			return floori(0.5 * missing)
+		"shield_slam", "huck":
+			return stats.current_armor
+		"god_of_thunder":
+			var shock := 0
+			for en in enemy_spawner.get_enemies_in_radius(target_enemy.position, 4.0):
+				shock += en.shock_stacks
+			return shock
+		"the_nibelung_curse":
+			return int(card.get_meta("curse_value", 0))
+		"choke":
+			return 2   # the grip's flat 2 at the next cycle
+		"bouncing_shield":
+			return 5   # a flat 5 to each body it bounces through
+		"chain_lightning":
+			return stats.get_effective_spell_damage(10)   # main's arc: INT-scaled 10, no roll
+		"worms_armageddon":
+			return _card_player_damage(card)              # the face number, no roll
+		"lead_arrow":
+			# Stat-scaled, x1.8, then Strengthen and the crit.
+			var la: int = floori(stats.get_effective_physical_damage(card.base_damage + card.bonus_damage) * 1.8) + strengthen
+			return _preview_finish_roll(la, crit, target_enemy)
+		"wet_metal":
+			# The crit is raised 2% per Shock already on the target.
+			var wm_bonus: float = NewCardsF.shock_on(target_enemy) * NewCardsF.WET_CRIT_PER_SHOCK
+			stats.temp_crit_damage_bonus += wm_bonus
+			var wm := _preview_card_hit(card, target_enemy, crit)
+			stats.temp_crit_damage_bonus -= wm_bonus
+			return wm
+		"parry":
+			return stats.get_effective_physical_damage(5 + card.bonus_damage)
+	if card.base_damage <= 0 or not card.is_offensive():
+		return 0
+	# Card riders folded into bonus_damage for the hit, as their executors do.
+	var rider := 0
+	if card.card_id == "bastion_battle" and stats.current_armor > target_enemy.current_armor:
+		rider = NewCardsC.BASTION_ARMOR_BONUS
+	elif card.card_id == "momentous_slam":
+		rider = NewCardsC.carry_weight_bonus(stats)
+	card.bonus_damage += rider
+	var total := _preview_card_hit(card, target_enemy, crit)
+	card.bonus_damage -= rider
+	return total
+
+func _preview_card_hit(card: Card, target_enemy: Enemy, crit: bool) -> int:
+	# High Ground is for every ranged offensive card, attack or spell
+	# (designer, 2026-10-30): the one position-dependent flat the vacuum
+	# number skips; fed through the shared pipeline so Cursed still cuts it.
+	var high_ground := 0
+	if card.is_ranged and _has_high_ground(player.position, target_enemy):
+		high_ground = 4
+	var total := _card_player_damage(card, high_ground, crit, target_enemy)
+	# Premeditated: the first card at an enemy Premeditated exposed carries
+	# its +15 onto the hit (Card._execute_card moves it onto the next hit).
+	total += target_enemy.premeditated_card_bonus
+	if card.card_id == "overload":
+		total += NewCardsF.overload_bonus(target_enemy)  # +3 per 5 Shock on it
+	return total
+
+## _roll_hit_damage without its side effects: base + bonus -> stat scaling
+## -> Strengthen -> crit -> Cursed.
+func _preview_roll(card: Card, base: int, spell: bool, crit: bool, target_enemy, hit_index: int = 0) -> int:
+	var stats := player.get_stats()
+	var total: int = base + card.bonus_damage
+	total = stats.get_effective_spell_damage(total) if spell else stats.get_effective_physical_damage(total)
+	total += _preview_strengthen(hit_index)
+	return _preview_finish_roll(total, crit, target_enemy)
+
+func _preview_finish_roll(total: int, crit: bool, target_enemy) -> int:
+	var stats := player.get_stats()
+	if crit:
+		total = Card.crit_multiply(total, stats, target_enemy)
+	var debuff_mgr := player.get_debuff_manager()
+	if debuff_mgr:
+		var reduction := debuff_mgr.get_damage_reduction_percent()
+		if reduction > 0.0:
+			total = max(1, floori(total * (1.0 - reduction)))
+	return total
+
+## The basic attack's swing at `target_enemy`, as _execute_basic_attack rolls
+## it (peeking, never spending, the armed bonuses).
+func _preview_basic_attack_damage(target_enemy: Enemy, crit: bool) -> int:
+	var stats := player.get_stats()
+	if stats == null:
+		return 0
+	var damage: int = stats.get_basic_attack_damage() + stats.pending_dex_bonus_damage
+	if stats.keystone_str_weight_basic and player.get_inventory():
+		damage += player.get_inventory().get_single_hand_weight_damage_bonus()
+	# Deadly's flat vs an isolated target (deadly_flat_bonus logs, so peek).
+	if stats.has_skill_tree_passive("deadly") and progression_triggers._deadly_isolated(target_enemy):
+		damage += int(PassiveScaling.value("deadly", "damage", stats.get_passive_level("deadly")))
+	var buff_mgr := player.get_buff_manager()
+	if buff_mgr:
+		damage += buff_mgr.get_strengthen_bonus()
+	return _preview_finish_roll(damage, crit, target_enemy)
+
+## Everything the hover preview shows over one enemy for the armed card (or
+## the armed basic attack when `card` is null): {"armor", "health",
+## "lethal", "crit"}. Empty when it would deal the enemy nothing. The crit is
+## the next pre-rolled crit roll (BuffManager.peek_crit_roll), so a d20 over
+## the enemy means the hit WILL crit when it is played now.
+func preview_card_on_enemy(card: Card, enemy: Enemy) -> Dictionary:
+	if enemy == null or not is_instance_valid(enemy) or enemy.is_dead or player == null:
+		return {}
+	var buff_mgr := player.get_buff_manager()
+	var crit := false
+	if buff_mgr and (card == null or preview_card_can_crit(card)):
+		var crit_base: int = 10 if card != null and card.card_id == "multishot" else 0   # +10% from the first arrow
+		crit = buff_mgr.will_crit(crit_base, card == null or card.is_attack(), card == null or card.is_offensive())
+	var split: Dictionary
+	if card == null:
+		var dmg := _preview_basic_attack_damage(enemy, crit)
+		var armor_break: bool = buff_mgr != null and buff_mgr.has_armor_break()
+		split = enemy.preview_player_hit(dmg, DamageTypes.Type.PHYSICAL, armor_break) if dmg > 0 else {"armor": 0, "health": 0}
+	else:
+		split = calculate_damage_preview_split(card, enemy, crit)
+	if int(split["health"]) <= 0 and int(split["armor"]) <= 0:
+		return {}
+	split = split.duplicate()
+	split["crit"] = crit
+	split["lethal"] = int(split["health"]) >= enemy.current_health
+	return split
 
 
 # Block cards whose _execute hardcodes the armor amount instead of reading
@@ -9216,7 +9498,7 @@ const BLOCK_AMOUNT_OVERRIDES := {"hold_the_line": 5, "vengeful_shield": 5}
 const BASE_BLOCK_CARDS := ["bob_and_weave", "fortify_alliance", "communal_donation", "shield_ready"]
 
 
-func _card_player_damage(card: Card, extra_flat: int = 0) -> int:
+func _card_player_damage(card: Card, extra_flat: int = 0, crit: bool = false, crit_target = null) -> int:
 	## The player-side damage pipeline for one card: every deterministic
 	## stat / equipment / passive / keystone / standing-buff term, mirroring
 	## Card.execute() and the play-time mods. Position- and enemy-dependent
@@ -9274,16 +9556,55 @@ func _card_player_damage(card: Card, extra_flat: int = 0) -> int:
 	if stats.has_skill_tree_passive("ladder_work") and stats.st_ladder_banked > 0:
 		total += stats.st_ladder_banked * int(PassiveScaling.value("ladder_work", "damage_per_discard", stats.get_passive_level("ladder_work")))
 
+	var halved: bool = card.card_id in ["quick_shot", "poke"]
+	# A crit (the hover preview's pre-rolled one) lands after Strengthen and
+	# before the Cursed cut, as _roll_hit_damage runs it.
+	if crit and not halved:
+		total = Card.crit_multiply(total, stats, crit_target)
 	# Cursed debuff: percentage reduction, applied last like the pipeline.
 	if debuff_mgr:
 		var reduction_pct := debuff_mgr.get_damage_reduction_percent()
 		if reduction_pct > 0.0:
 			total = max(1, floori(total * (1.0 - reduction_pct)))
-	# Quick Shot / Poke: 2 base + HALF of everything on top (mirrors their _execute).
-	if card.card_id in ["quick_shot", "poke"]:
+	# Quick Shot / Poke: 2 base + HALF of everything on top (mirrors their
+	# _execute), the crit on that halved total.
+	if halved:
 		total = card.base_damage + floori((total - card.base_damage) / 2.0)
+		if crit:
+			total = Card.crit_multiply(total, stats, crit_target)
 	return max(0, total)
 
+
+## What a counting card (Card.LIVE_COUNT_ANCHOR) has counted so far, or -1.
+func live_card_count(card: Card) -> int:
+	if card == null or not Card.LIVE_COUNT_ANCHOR.has(card.card_id):
+		return -1
+	match card.card_id:
+		"exacerbate_wounds":
+			return deck_manager.true_discards_this_cycle if deck_manager else 0
+		"fireball":
+			return deck_manager.fire_spells_this_turn if deck_manager else 0
+		"down_but_not_out":
+			var stacks := 0
+			var bm := player.get_buff_manager() if player else null
+			if bm and bm.debuff_manager:
+				for d in bm.debuff_manager.debuffs:
+					stacks += maxi(1, d.value)   # as the card counts them
+			return stacks
+		"defensive_awareness":
+			return enemy_spawner.get_enemies_in_radius(player.position, 2.0).size() if enemy_spawner and player else 0
+		"specific_strike":
+			return maxi(0, deck_manager.hand.size() - 1) if deck_manager else 0
+	return -1
+
+## The hand's counting cards follow their count as the world moves (tempo,
+## enemies stepping in, debuffs ticking).
+func _refresh_live_count_faces() -> void:
+	for g in _hand_groups:
+		var ui = g.get("card_ui")
+		var rep: Card = g.get("rep")
+		if rep and Card.LIVE_COUNT_ANCHOR.has(rep.card_id) and ui and is_instance_valid(ui):
+			ui.refresh_description()
 
 func get_card_vacuum_values(card: Card) -> Dictionary:
 	## Effective card numbers for the current character "in a vacuum": base
@@ -9306,6 +9627,14 @@ func get_card_vacuum_values(card: Card) -> Dictionary:
 	if card.card_type == Card.CardType.ATTACK and card.base_damage > 0:
 		out["damage"] = _card_player_damage(card) + NewCardsF.aim_damage_bonus(card)  # Overload: the aimed enemy's Shock
 		out["damage_base"] = card.base_damage
+	elif card.card_id == "exacerbate_wounds":
+		# Its "3 per discarded card" scales with the player's stats.
+		out["damage"] = Card.exacerbate_per_card(stats)
+		out["damage_base"] = Card.EXACERBATE_PER_CARD
+	# A counting card's live count, read in brackets on its face.
+	var live_count := live_card_count(card)
+	if live_count >= 0:
+		out["count"] = live_count
 
 	# Block — mirrors PlayerStats.add_armor without applying it, including
 	# the per-card quirks (hardcoded amounts, base_block readers).
@@ -14805,6 +15134,11 @@ func _input(event: InputEvent) -> void:
 				if clicked_ally and clicked_ally != player:
 					_show_ally_menu(clicked_ally, event.position)
 					return
+
+			# Right-clicking an enemy opens its side window (the same one a
+			# click on its portrait in the enemy list opens), not a move order.
+			if _inspect_enemy_under_mouse():
+				return
 
 			# Glued while your own action ticks — no new move orders.
 			if _movement_locked():

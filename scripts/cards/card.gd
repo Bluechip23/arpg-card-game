@@ -1038,7 +1038,31 @@ func get_display_description(effective: Dictionary) -> String:
 		if effective.has(kind) and effective.has(base_key) \
 				and effective[kind] != effective[base_key]:
 			text = _sub_number(text, effective[base_key], effective[kind], kind)
+	if effective.has("count"):
+		text = live_count_text(text, int(effective["count"]))
 	return text
+
+## Cards that count something as they play out: the live count reads in
+## brackets right after these words (designer, 2026-12-09: "Deal 3 damage
+## for each card discarded this cycle (2)."), so the player can work out
+## what the card will do. Main.live_card_count supplies the number.
+const LIVE_COUNT_ANCHOR := {
+	"exacerbate_wounds": "this cycle",     # cards discarded this cycle
+	"fireball": "this cycle",              # other fire spells cast this cycle
+	"down_but_not_out": "your character",  # debuff stacks on you
+	"defensive_awareness": "within 2 spaces",  # enemies that close
+	"specific_strike": "in your hand",     # other cards in hand
+}
+
+func live_count_text(text: String, count: int) -> String:
+	var anchor: String = LIVE_COUNT_ANCHOR.get(card_id, "")
+	if anchor == "":
+		return text
+	var at := text.find(anchor)
+	if at < 0:
+		return text
+	var end := at + anchor.length()
+	return "%s [color=#ffd75a](%d)[/color]%s" % [text.substr(0, end), count, text.substr(end)]
 
 ## Sticky uses left right now (the printed count minus the uses spent since
 ## the card was drawn).
@@ -3657,11 +3681,27 @@ func _execute_preparation(player_stats: PlayerStats, deck_manager = null) -> voi
 		deck_manager.prep_utility_persist = true
 	print("[CARD] Preparation! Next 2 utility cards cost 20 less")
 
+## Exacerbate Wounds' damage per discarded card: its printed 3, scaled by
+## the player's physical damage (STR, gear, sphere grid) like any hit's base.
+const EXACERBATE_PER_CARD := 3
+
+static func exacerbate_per_card(player_stats: PlayerStats) -> int:
+	if player_stats == null:
+		return EXACERBATE_PER_CARD
+	return player_stats.get_effective_physical_damage(EXACERBATE_PER_CARD)
+
 func _execute_exacerbate_wounds(target, player_stats: PlayerStats, deck_manager = null, buff_mgr: BuffManager = null) -> void:
 	var discard_count = 0
 	if deck_manager:
 		discard_count = deck_manager.true_discards_this_cycle  # discards, never plays
-	var total_damage := _roll_hit_damage(discard_count * 3, player_stats, buff_mgr)
+	# Each discarded card is worth the stat-scaled 3 (designer, 2026-12-09:
+	# the 3 follows the player's stats); then the card's own bonus,
+	# Strengthen and the crit roll, once, as for any hit.
+	var total_damage: int = discard_count * exacerbate_per_card(player_stats) + bonus_damage
+	if buff_mgr:
+		total_damage += buff_mgr.consume_strengthen()
+		if buff_mgr.roll_crit():
+			total_damage = crit_multiply(total_damage, player_stats, target)
 	last_damage_dealt = total_damage
 	if target and target.has_method("take_damage"):
 		target.take_damage(total_damage, true, damage_type)

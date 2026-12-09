@@ -46,6 +46,7 @@ var _card_slot_item: ItemData = null
 var _pending_card: Card = null
 var _pending_card_index: int = -1
 var _card_confirm_popup: PanelContainer = null
+var _card_popup_scrim: ColorRect = null  # dims the window behind the boxless card popup
 var _card_keyword_window: PanelContainer = null  # KeywordWindow beside the card popup
 var _slot_choice_popup: PanelContainer = null  # "Where do you want to slot the item?"
 
@@ -2034,7 +2035,7 @@ func _open_card_slot_panel(item: ItemData) -> void:
 
 		if available_cards.size() == 0:
 			var none_label = Label.new()
-			none_label.text = "  (No compatible cards in your deck or card inventory)"
+			none_label.text = "  No compatible cards"
 			none_label.add_theme_font_size_override("font_size", 12)
 			none_label.add_theme_color_override("font_color", Color(0.4, 0.4, 0.5))
 			pool.add_child(none_label)
@@ -2392,7 +2393,7 @@ func _on_card_cell_clicked(card: Card, card_index: int) -> void:
 	_show_card_confirm_modal(card)
 
 const CardUIScene = preload("res://scenes/cards/card_ui.tscn")
-const CARD_POPUP_FACE_SCALE := 1.5   # the card in the inventory's card window, over its hand size
+const CARD_POPUP_FACE_SCALE := 1.75   # the inventory's card, as big as a right-clicked hand card (Main.CLOSEUP_SCALE)
 
 func _show_card_confirm_modal(card: Card) -> void:
 	_dismiss_card_confirm_modal()
@@ -2400,34 +2401,30 @@ func _show_card_confirm_modal(card: Card) -> void:
 	_card_confirm_popup = PanelContainer.new()
 	_card_confirm_popup.z_index = 200
 
-	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.1, 0.14, 0.95)
-	style.corner_radius_top_left = 6
-	style.corner_radius_top_right = 6
-	style.corner_radius_bottom_left = 6
-	style.corner_radius_bottom_right = 6
-	style.border_width_left = 2
-	style.border_width_right = 2
-	style.border_width_top = 2
-	style.border_width_bottom = 2
-	style.border_color = Color(1.0, 0.84, 0.0)
-	style.content_margin_left = 16
-	style.content_margin_right = 16
-	style.content_margin_top = 12
-	style.content_margin_bottom = 12
-	_card_confirm_popup.add_theme_stylebox_override("panel", style)
+	# The window behind dims, so the card and its words read on their own
+	# (there is no box round them any more). A click on it puts the card away.
+	_card_popup_scrim = ColorRect.new()
+	_card_popup_scrim.name = "CardPopupScrim"
+	_card_popup_scrim.color = Color(0.0, 0.0, 0.0, 0.86)
+	_card_popup_scrim.z_index = 199
+	_card_popup_scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_card_popup_scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_card_popup_scrim.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed:
+			_pending_card = null
+			_pending_card_index = -1
+			_dismiss_card_confirm_modal())
+	panel.add_child(_card_popup_scrim)
+
+	# No box round it (designer, 2026-12-09): the card pops up on its own,
+	# as a right-clicked hand card does, with its keywords beside it; the
+	# words and buttons under it carry their own outline.
+	_card_confirm_popup.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 
 	var vbox = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER   # the window may stretch it: keep the card mid-window
 	_card_confirm_popup.add_child(vbox)
-
-	# Card name header
-	var title = Label.new()
-	title.text = "Add \"%s\" to deck?" % card.card_name
-	title.add_theme_font_size_override("font_size", 13)
-	title.add_theme_color_override("font_color", Color(1.0, 0.84, 0.0))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vbox.add_child(title)
 
 	# The card itself, as it looks in hand (designer, 2026-11-23; was its
 	# type, cost and rules typed out as lines of text). The face is built
@@ -2443,16 +2440,20 @@ func _show_card_confirm_modal(card: Card) -> void:
 	# Rarity (the face does not spell it out)
 	var rarity_label = Label.new()
 	rarity_label.text = "Rarity: %s" % card.get_rarity_name()
-	rarity_label.add_theme_font_size_override("font_size", 11)
+	rarity_label.add_theme_font_size_override("font_size", 13)
 	rarity_label.add_theme_color_override("font_color", card.get_rarity_color())
+	rarity_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	rarity_label.add_theme_constant_override("outline_size", 5)
 	rarity_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(rarity_label)
 
 	# Warning text
 	var warning = Label.new()
 	warning.text = "Are you sure you want add this card?\nIt can not be removed until you use a culling stone."
-	warning.add_theme_font_size_override("font_size", 11)
-	warning.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
+	warning.add_theme_font_size_override("font_size", 12)
+	warning.add_theme_color_override("font_color", Color(0.92, 0.92, 0.92))
+	warning.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	warning.add_theme_constant_override("outline_size", 5)
 	warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	warning.custom_minimum_size.x = 260
@@ -2571,6 +2572,9 @@ func _dismiss_card_confirm_modal() -> void:
 	if is_instance_valid(_card_confirm_popup):
 		_card_confirm_popup.queue_free()
 	_card_confirm_popup = null
+	if is_instance_valid(_card_popup_scrim):
+		_card_popup_scrim.queue_free()
+	_card_popup_scrim = null
 	if is_instance_valid(_card_keyword_window):
 		_card_keyword_window.queue_free()
 	_card_keyword_window = null
@@ -2695,6 +2699,8 @@ func _show_slot_choice(card: Card) -> void:
 func _set_card_popup_shown(on: bool) -> void:
 	if is_instance_valid(_card_confirm_popup):
 		_card_confirm_popup.visible = on
+	if is_instance_valid(_card_popup_scrim):
+		_card_popup_scrim.visible = on
 	if is_instance_valid(_card_keyword_window):
 		_card_keyword_window.visible = on
 
