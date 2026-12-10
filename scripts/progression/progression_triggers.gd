@@ -576,15 +576,15 @@ func _apply_skill_tree_option(option) -> void:
 			"stone_skin":
 				# Brad: +10% Fire, Physical, Lightning resistance
 				stats.add_skill_tree_passive(pid)
-				main.add_battle_log("Stone Skin: +1%%→11.5%% Fire/Physical/Lightning resistance (scales with rank)", Color(0.4, 0.9, 0.4))
+				main.add_battle_log("Stone Skin: +1%%→11.5%% Fire/Physical/Lightning resistance", Color(0.4, 0.9, 0.4))
 			"deadly":
 				# Stephen: +3 damage and +50% crit damage vs targets with no allies within 2 tiles
 				stats.add_skill_tree_passive(pid)
-				main.add_battle_log("Deadly: +2→16 damage & +2%%→30%% crit damage vs isolated targets (scales with rank)", Color(0.9, 0.3, 0.3))
+				main.add_battle_log("Deadly: +2→16 damage & +2%%→30%% crit damage vs isolated targets", Color(0.9, 0.3, 0.3))
 			"eagle_eye":
 				# Stephen: +2 range on ranged attacks (tracked via passive)
 				stats.add_skill_tree_passive(pid)
-				main.add_battle_log("Eagle Eye: ranged offensive cards add 100%%→142%% of their range as damage (scales with rank)", Color(0.4, 0.9, 0.4))
+				main.add_battle_log("Eagle Eye: ranged offensive cards add 100%%→142%% of their range as damage", Color(0.4, 0.9, 0.4))
 			"tricks_of_death":
 				# Jeremy: rank-scaled +% to all card chances — read live via
 				# PlayerStats.get_chance_boost(), NOT baked into chance_boost.
