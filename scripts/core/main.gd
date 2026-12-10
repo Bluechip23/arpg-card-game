@@ -4857,9 +4857,46 @@ func _on_solo_player_died() -> void:
 		return
 	_solo_fallen = true
 	player.cancel_movement()
+	_leave_fallen_pile(player.position)
 	add_battle_log("You have fallen.", Color(1.0, 0.3, 0.3))
 	print("[MAIN] Solo defeat — returning to the start of %s" % get_location_label())
 	_show_fallen_overlay()
+
+## The designer's pile of a fallen hero's gear (sword in the breastplate,
+## cloak, pouch, boots; 2026-12-10), 128 texels, shown 1.2 tiles wide. No
+## pack draws one. It stays on the tile where the character fell for as long
+## as they are in this level: rising at the start leaves it behind.
+const FALLEN_PILE_TEXTURE := "res://assets/textures/props/fallen_pile.png"
+const FALLEN_PILE_TILES := 1.2  # a touch over a tile, so the sword reads beside a hero
+var _fallen_piles: Dictionary = {}  # grid cell -> Node3D, one pile per tile
+
+func _leave_fallen_pile(world_pos: Vector3) -> void:
+	if not grid_manager:
+		return
+	var cell: Vector2i = grid_manager.world_to_grid(world_pos)
+	var old: Node3D = _fallen_piles.get(cell)
+	if old and is_instance_valid(old):
+		return  # fell on the same tile again: one pile is enough
+	var pile := Node3D.new()
+	pile.name = "FallenPile"
+	pile.position = _ground_pos(cell)
+	var sprite := Sprite3D.new()
+	sprite.name = "Sprite"
+	sprite.texture = load(FALLEN_PILE_TEXTURE)
+	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sprite.shaded = false
+	var w: float = float(sprite.texture.get_width())
+	sprite.pixel_size = CameraView.PIXEL_SIZE * 32.0 * FALLEN_PILE_TILES / w
+	sprite.centered = false
+	sprite.offset = Vector2(-w * 0.5, 0.0)
+	sprite.position = Vector3(0, CameraView.SPRITE_LIFT, 0)
+	# Behind whoever stands on the tile, as the loot bag is.
+	sprite.sorting_offset = -0.5
+	pile.add_child(sprite)
+	add_child(pile)
+	_fallen_piles[cell] = pile
 
 func _show_fallen_overlay() -> void:
 	var ui := $UI as CanvasLayer
