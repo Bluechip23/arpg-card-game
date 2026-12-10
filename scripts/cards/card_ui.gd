@@ -490,7 +490,60 @@ func _draw_frame_bands(host: Control) -> void:
 		# card where the rules band meets the foot.
 		var overlap := SEAM_OVERLAP if i < cuts.size() - 2 else 0.0
 		tr.size = Vector2(r.size.x * _kx, _my(bb) - _my(a) + overlap)
+		tr.material = _band_fade_material()
 		holder.add_child(tr)
+
+## face_layout.text_fade "picture" mode on a frame with a text mask: the
+## rules box's picture fades inside the frame strips themselves, through
+## frame_<type>_textmask.png (tools/card_text_masks.py) — white exactly over
+## the picture the rules text lies on, clear over the frame, its border and
+## the emblems that break into it (the Attack sword, the Defense shields...),
+## so the fade covers the text area and nothing else (designer, 2026-12-10).
+## The strips share one material per card; _place_text_fade sets its strength.
+const BAND_FADE_SHADER := """
+shader_type canvas_item;
+uniform sampler2D text_mask : filter_linear;
+uniform float strength = 0.0;
+uniform vec3 tint = vec3(0.10, 0.07, 0.06);
+uniform bool light = false;
+void fragment() {
+	float m = texture(text_mask, UV).r * strength;
+	COLOR.rgb = light ? mix(COLOR.rgb, tint, m) : COLOR.rgb * mix(vec3(1.0), tint, m);
+}
+"""
+static var _band_fade_shader: Shader = null
+static var _text_masks := {}
+var _band_fade_mat: ShaderMaterial = null
+
+## The frame's text mask (null for a frame without one).
+func _frame_text_mask() -> Texture2D:
+	if _frame.is_empty() or not _frame.has("bare"):
+		return null
+	var path: String = String(_frame["bare"]["tex"]).replace("_bare.png", "_textmask.png")
+	if not _text_masks.has(path):
+		_text_masks[path] = load(path) if ResourceLoader.exists(path) else null
+	return _text_masks[path]
+
+## The strips' shared fade material, or null when this face fades no picture.
+func _band_fade_material() -> ShaderMaterial:
+	var spec: Dictionary = face_layout.get("text_fade", {})
+	if spec.get("mode", "") != "picture":
+		return null
+	var mask: Texture2D = _frame_text_mask()
+	if mask == null:
+		return null
+	if _band_fade_shader == null:
+		_band_fade_shader = Shader.new()
+		_band_fade_shader.code = BAND_FADE_SHADER
+	if _band_fade_mat == null:
+		_band_fade_mat = ShaderMaterial.new()
+		_band_fade_mat.shader = _band_fade_shader
+	var light: bool = _frame.get("ink_dark", false)
+	_band_fade_mat.set_shader_parameter("text_mask", mask)
+	_band_fade_mat.set_shader_parameter("light", light)
+	_band_fade_mat.set_shader_parameter("tint", Vector3(0.93, 0.87, 0.72) if light else Vector3(0.10, 0.07, 0.06))
+	_band_fade_mat.set_shader_parameter("strength", float(spec.get("fade", 0.6)) if spec.get("always", false) else 0.0)
+	return _band_fade_mat
 
 ## A badge texture cropped to its art (the png's clear margin dropped).
 static var _badge_art := {}
@@ -1270,6 +1323,13 @@ func _place_text_fade(host: Control) -> void:
 	var f: ColorRect = host.get_node_or_null("TextFade")
 	var plain: String = desc_label.get_parsed_text().strip_edges()
 	var spec: Dictionary = face_layout["text_fade"]
+	if spec.get("mode", "") == "picture" and _band_fade_mat != null and _frame_text_mask() != null:
+		# Masked in the frame strips, exactly over the picture: no rect.
+		var shown: bool = spec.get("always", false) or (plain != "" and _desc_over_picture)
+		_band_fade_mat.set_shader_parameter("strength", float(spec.get("fade", 0.6)) if shown else 0.0)
+		if f:
+			f.visible = false
+		return
 	if plain == "" and not (spec.get("mode", "") == "picture" and spec.get("always", false)):
 		if f:
 			f.visible = false

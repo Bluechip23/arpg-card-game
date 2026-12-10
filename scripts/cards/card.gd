@@ -7,7 +7,7 @@ enum CardType { ATTACK, DEFENSE, UTILITY, REACTION, UNPLAYABLE, POWER, ENCHANTME
 ## Slot-compatibility label: which item slots a card may be enchanted into
 ## (belt→Pocket, ring→Gem, boots→Swift, shield→Buckler, helm→Crown,
 ## gauntlets→Fist, bow/quiver→Arrow, chest→Bulwark, and every weapon type
-## its own: Sword, Axe, Dagger, Hammer, Spear, Wand, Staff; a tome reads as Wand). Any card may sit in the bare
+## its own: Sword, Axe, Dagger, Hammer, Spear, Wand, Staff; the books read as Wand). Any card may sit in the bare
 ## deck; an unlabeled card can ONLY sit there. A card that may only exist
 ## inside a slot is flagged requires_engraving (the Engrave keyword).
 enum CardKeyword { NONE, ARROW, POCKET, GEM, SWIFT, BUCKLER, CROWN, FIST, SWORD, AXE, DAGGER, HAMMER, SPEAR, BULWARK, WAND, TOME, STAFF }
@@ -33,8 +33,10 @@ const SLOT_LABEL_ITEMS := {
 	CardKeyword.FIST: ["Gauntlets"], CardKeyword.SWORD: ["Swords"],
 	CardKeyword.AXE: ["Axes"], CardKeyword.DAGGER: ["Daggers"],
 	CardKeyword.HAMMER: ["Hammers"], CardKeyword.SPEAR: ["Polearms"],
-	CardKeyword.BULWARK: ["Chest armour"], CardKeyword.WAND: ["Wands", "Tomes"],
-	CardKeyword.TOME: ["Wands", "Tomes"], CardKeyword.STAFF: ["Staves"],
+	# No "Tomes" anywhere the player reads (designer, 2026-12-10): the books
+	# take Wand cards and are named as wands.
+	CardKeyword.BULWARK: ["Chest armour"], CardKeyword.WAND: ["Wands"],
+	CardKeyword.TOME: ["Wands"], CardKeyword.STAFF: ["Staves"],
 }
 
 ## The kinds of item this card can be slotted into, from its slot labels, in

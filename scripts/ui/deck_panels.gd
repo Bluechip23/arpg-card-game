@@ -2,8 +2,8 @@ class_name DeckPanels
 extends Node
 
 ## The deck-list panel (every card in the deck, counted across piles, with a
-## hover preview) and the Manage Deck panel it opens (cull cards with Culling
-## Stones, add stored cards back). Lifted out of main.gd; a child of Main that
+## hover preview) and the Manage Deck panel it opens (ManageDeckPanel: slot
+## cards into items, cull with Culling Stones, add carried cards). Lifted out of main.gd; a child of Main that
 ## reads the live deck through `main.deck_manager` and the main.player's inventory.
 
 var main: Main = null
@@ -12,11 +12,7 @@ var _counts_label: Label = null
 var _container: VBoxContainer = null
 var _showing: bool = false
 var _card_preview: PanelContainer = null
-var manage_panel: PanelContainer = null
-var _md_deck_list: VBoxContainer = null
-var _md_stored_list: VBoxContainer = null
-var _md_stones_label: Label = null
-var _md_pending_cull: String = ""  # two-click confirm: name of the card armed for culling
+var manage_panel: ManageDeckPanel = null   # the card x item grid (manage_deck_panel.gd)
 
 
 func is_showing() -> bool:
@@ -201,11 +197,10 @@ func _populate() -> void:
 
 
 func open_manage() -> void:
-	if manage_panel == null:
-		_build_manage_panel()
-	_md_pending_cull = ""
-	manage_panel.visible = true
-	_refresh_manage_panel()
+	if manage_panel == null or not is_instance_valid(manage_panel):
+		manage_panel = ManageDeckPanel.new(self)
+		main.window_layer().add_child(manage_panel)
+	manage_panel.open()
 	_center_panel_on_screen.call_deferred(manage_panel)
 
 func _center_panel_on_screen(p: Control) -> void:
@@ -216,214 +211,7 @@ func _center_panel_on_screen(p: Control) -> void:
 	var vp: Vector2 = get_viewport().get_visible_rect().size
 	p.position = ((vp - p.size) / 2.0).floor()
 
-func _build_manage_panel() -> void:
-	var ui := main.get_node("UI") as CanvasLayer
-	manage_panel = PanelContainer.new()
-	manage_panel.name = "ManageDeckPanel"
-	main.window_layer().add_child(manage_panel)
-	manage_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	manage_panel.custom_minimum_size = Vector2(580, 500)
-	manage_panel.z_index = 250  # above hovered hand cards
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.1, 0.15, 0.97)
-	style.border_width_left = 2
-	style.border_width_right = 2
-	style.border_width_top = 2
-	style.border_width_bottom = 2
-	style.border_color = Color(0.5, 0.45, 0.25)
-	style.corner_radius_top_left = 6
-	style.corner_radius_top_right = 6
-	style.corner_radius_bottom_left = 6
-	style.corner_radius_bottom_right = 6
-	style.content_margin_left = 12.0
-	style.content_margin_right = 12.0
-	style.content_margin_top = 10.0
-	style.content_margin_bottom = 10.0
-	manage_panel.add_theme_stylebox_override("panel", style)
-	EmeraldTheme.apply_in_game(manage_panel)
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 6)
-	manage_panel.add_child(vbox)
-
-	var title := Label.new()
-	title.text = "Manage Deck"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 18)
-	title.add_theme_color_override("font_color", EmeraldTheme.GOLD)
-	vbox.add_child(title)
-
-	_md_stones_label = Label.new()
-	_md_stones_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_md_stones_label.add_theme_font_size_override("font_size", 13)
-	_md_stones_label.add_theme_color_override("font_color", Color(0.9, 0.65, 0.35))
-	vbox.add_child(_md_stones_label)
-
-	vbox.add_child(HSeparator.new())
-
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 12)
-	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vbox.add_child(columns)
-
-	# Left column: current deck, click to cull.
-	var left_box := VBoxContainer.new()
-	left_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	columns.add_child(left_box)
-	var left_title := Label.new()
-	left_title.text = "Deck — click to cull (1 stone)"
-	left_title.add_theme_font_size_override("font_size", 13)
-	left_title.add_theme_color_override("font_color", Color(1.0, 0.55, 0.4))
-	left_box.add_child(left_title)
-	var left_scroll := ScrollContainer.new()
-	left_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left_scroll.custom_minimum_size = Vector2(260, 360)
-	left_box.add_child(left_scroll)
-	_md_deck_list = VBoxContainer.new()
-	_md_deck_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_scroll.add_child(_md_deck_list)
-
-	# Right column: cards carried in the inventory, click to add.
-	var right_box := VBoxContainer.new()
-	right_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	columns.add_child(right_box)
-	var right_title := Label.new()
-	right_title.text = "Cards on you — click to add (into the draw pile)"
-	right_title.add_theme_font_size_override("font_size", 13)
-	right_title.add_theme_color_override("font_color", Color(0.4, 1.0, 0.5))
-	right_box.add_child(right_title)
-	var right_scroll := ScrollContainer.new()
-	right_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right_scroll.custom_minimum_size = Vector2(260, 360)
-	right_box.add_child(right_scroll)
-	_md_stored_list = VBoxContainer.new()
-	_md_stored_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_scroll.add_child(_md_stored_list)
-
-	var close_btn := Button.new()
-	close_btn.text = "Close"
-	close_btn.pressed.connect(func(): manage_panel.visible = false)
-	vbox.add_child(close_btn)
-
-	manage_panel.visible = false
-
-func _refresh_manage_panel() -> void:
-	if manage_panel == null or not manage_panel.visible:
-		return
-	var inv := main.player.get_inventory()
-	_md_stones_label.text = "Culling Stones: %d" % (inv.get_culling_stone_count() if inv else 0)
-
-	for child in _md_deck_list.get_children():
-		child.queue_free()
-	for child in _md_stored_list.get_children():
-		child.queue_free()
-
-	# Left: unique deck cards with counts (same scope as the deck list view).
-	var card_counts: Dictionary = {}
-	var all_cards: Array = []
-	all_cards.append_array(main.deck_manager.draw_pile)
-	all_cards.append_array(main.deck_manager.hand)
-	all_cards.append_array(main.deck_manager.discard_pile)
-	all_cards.append_array(main.deck_manager.jail_pile)
-	for card in all_cards:
-		card_counts[card.card_name] = card_counts.get(card.card_name, 0) + 1
-	var names := card_counts.keys()
-	names.sort()
-	for card_name in names:
-		var entry = Button.new()
-		if _md_pending_cull == card_name:
-			entry.text = "Cull %s? (click to confirm)" % card_name
-			entry.add_theme_color_override("font_color", Color(1.0, 0.35, 0.3))
-		else:
-			entry.text = "%s (%d)" % [card_name, card_counts[card_name]]
-			entry.add_theme_color_override("font_color", EmeraldTheme.TEXT)
-		entry.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		entry.flat = true
-		entry.add_theme_color_override("font_hover_color", Color(1.0, 0.6, 0.4))
-		entry.add_theme_font_size_override("font_size", 14)
-		entry.pressed.connect(_on_manage_cull_pressed.bind(card_name))
-		_md_deck_list.add_child(entry)
-
-	# Right: cards carried in storage (NOT the town stash).
-	var stored_count := inv.get_stored_card_count() if inv else 0
-	if stored_count == 0:
-		var none := Label.new()
-		none.text = "(no cards on you)"
-		none.add_theme_font_size_override("font_size", 13)
-		none.add_theme_color_override("font_color", Color(0.6, 0.6, 0.6))
-		_md_stored_list.add_child(none)
-	for i in range(stored_count):
-		var card = inv.get_stored_card(i)
-		if card == null:
-			continue
-		var entry = Button.new()
-		entry.text = card.card_name
-		entry.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		entry.flat = true
-		entry.add_theme_color_override("font_color", Color(0.75, 0.95, 0.75))
-		entry.add_theme_color_override("font_hover_color", Color(0.5, 1.0, 0.6))
-		entry.add_theme_font_size_override("font_size", 14)
-		entry.pressed.connect(_on_manage_add_pressed.bind(i))
-		_md_stored_list.add_child(entry)
-
-func _on_manage_cull_pressed(card_name: String) -> void:
-	# First click arms the cull, second click on the same entry confirms.
-	if _md_pending_cull != card_name:
-		_md_pending_cull = card_name
-		_refresh_manage_panel()
-		return
-	_md_pending_cull = ""
-	var inv := main.player.get_inventory()
-	if not inv or inv.get_culling_stone_count() <= 0:
-		main.add_battle_log("No Culling Stones left.", Color(1.0, 0.5, 0.4))
-		_refresh_manage_panel()
-		return
-	# Prefer culling an instance the main.player won't miss mid-fight.
-	var target: Card = null
-	for pile in [main.deck_manager.discard_pile, main.deck_manager.draw_pile, main.deck_manager.jail_pile, main.deck_manager.hand]:
-		for c in pile:
-			if c.card_name == card_name:
-				target = c
-				break
-		if target:
-			break
-	if target == null or not inv.use_culling_stone():
-		_refresh_manage_panel()
-		return
-	main.deck_manager.remove_card_from_all_piles(target)
-	# Keep the character's card lists in sync, matching the town cull flow.
-	if main.starting_character:
-		var pidx := main.starting_character.purchased_card_ids.find(target.card_id)
-		if pidx >= 0:
-			main.starting_character.purchased_card_ids.remove_at(pidx)
-		else:
-			main.starting_character.removed_card_ids.append(target.card_id)
-	main.add_battle_log("Culled %s from the deck." % card_name, Color(1.0, 0.6, 0.3))
-	main.update_deck_info()
-	if _showing:
-		_populate()
-	_refresh_manage_panel()
-
-func _on_manage_add_pressed(index: int) -> void:
-	var inv := main.player.get_inventory()
-	if not inv:
-		return
-	var card = inv.get_stored_card(index)
-	if card == null:
-		return
-	if inv.add_card_to_deck(index, main.deck_manager):
-		main.add_battle_log("Added %s to your deck (shuffled into the draw pile)." % card.card_name, Color(0.4, 1.0, 0.5))
-		main.update_deck_info()
-		if _showing:
-			_populate()
-		_refresh_manage_panel()
-	elif not main.deck_manager.can_add_copy(card.card_id):
-		main.add_battle_log("Deck limit: only %d cop%s of %s (%s) allowed." % [
-			Card.max_deck_copies(card.card_id),
-			"y" if Card.max_deck_copies(card.card_id) == 1 else "ies",
-			card.card_name, card.get_rarity_name()], Color(1.0, 0.5, 0.3))
-
-func _on_entry_hovered(card: Card, entry: Button) -> void:
+func _on_entry_hovered(card: Card, entry: Control) -> void:
 	# Clear previous preview content
 	for child in _card_preview.get_children():
 		child.queue_free()
