@@ -4096,7 +4096,7 @@ static func create_energy_barrier(armor: int = 5) -> Card:
 ## comes from the passive's rank when played (create only sets the text).
 static func create_endured_tolerance(percent: int = 5) -> Card:
 	var card := create_by_id("endured_tolerance")
-	card.description = "Gain %d%% resistance to all damage for %d tempo; another copy adds %d more tempo. Erase 20 (waits for the Glut to end)." % [
+	card.description = "Gain %d%% resistance to all damage for %d tempo; another copy adds %d more tempo. Erase 20." % [
 		percent, ENDURED_TOLERANCE_TEMPO, ENDURED_TOLERANCE_TEMPO]
 	return card
 

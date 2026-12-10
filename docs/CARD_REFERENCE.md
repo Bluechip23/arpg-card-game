@@ -363,7 +363,7 @@ Costs are the code's raw numbers (the sheet writes mana in tens). Range is the b
   - Card text: Gain Fortify for 30 tempo.
   - Code: execute() -> _execute_hunker_down (card.gd:5792): Buff.create_fortify(30) — armor does not decay for 30 tempo. No armor granted. Self target, 40 mana / 2 tempo.
 - **Living Armor** (`living_armor`) — Rare · 30 mana, 5 tempo · range 5 · targets self, ally · slots: Buckler / Fist · sheet: Defense, Allies, range 5
-  - Card text: Gain Regen until it matches your Fortify's number (the Regen you had when the Fortify began).
+  - Card text: Gain Regen until it matches your Fortify's number.
   - Code: _execute_living_armor: reads the FORTIFY buff on the effect buff manager (ally's if targeted at an ally); fort.value was stamped by BuffManager.apply_buff with the Regen value at the time Fortify began. If current Regen value < mark, applies Buff.create_regen(mark - have, 15) (15-tempo duration). Does nothing without a Fortify. Ranged 5, targets self/ally. Re-audit: the Regen lasts 5 tempo (the default for a text with no timeframe).
 - **Mind over Matter** (`mind_over_matter`) — Mythic · 20 mana, 2 tempo · range melee · targets self · slots: deck only · not on the sheet (item kit / token)
   - Card text: The next hit you take is halved, and what is left is paid out of your mana instead of your health.

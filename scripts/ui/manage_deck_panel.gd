@@ -4,11 +4,12 @@ extends PanelContainer
 ## The Manage Deck window (designer, 2026-12-10): one row per card — every
 ## card in the deck, then every card carried in the card inventory — and one
 ## column per worn item that has card slots, headed by that item's generic
-## image. Where a row crosses a column sits a small square: lit when the card
-## can go into that item, shaded when it can't, a green check where it sits.
-## Drag a card's name onto an item's column to slot it there; a drop the item
-## refuses (or one off the columns) springs the card back to its row. A full
-## item asks which of its cards the new one replaces; the replaced card goes
+## image (hover: its name and on-self effect). Where a row crosses a column
+## sits a small square: lit when the card can go into that item, shaded when
+## it can't, a green check where it sits. Click a lit square to slot the card
+## there, a green check to take it out (designer, 2026-12-10: clicking, not
+## dragging). A full item asks which of its cards the new one replaces; the
+## replaced card goes
 ## back to the deck. When the deck has no room for it, a Culling Stone culls a
 ## deck card to make room, and with no stone the swap is blocked. Each deck
 ## row can still be culled (1 stone), each carried card added to the deck.
@@ -57,14 +58,6 @@ func _init(panels: DeckPanels) -> void:
 	_info_label.add_theme_font_size_override("font_size", 13)
 	_info_label.add_theme_color_override("font_color", Color(0.9, 0.72, 0.4))
 	vbox.add_child(_info_label)
-
-	var hint := Label.new()
-	hint.text = "Drag a card onto an item's column to slot it.  Lit square: it fits.  Shaded: it can't go there.  Green check: slotted there (click it to take the card out)."
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.add_theme_font_size_override("font_size", 12)
-	hint.add_theme_color_override("font_color", EmeraldTheme.TEXT_DIM)
-	vbox.add_child(hint)
 
 	vbox.add_child(HSeparator.new())
 
@@ -152,20 +145,16 @@ func refresh() -> void:
 	rows_box.add_child(_section_label("Deck"))
 	for card in deck_cards():
 		rows_box.add_child(_make_row(card, false))
-	rows_box.add_child(_section_label("Card inventory"))
-	var stored := 0
+	var carried: Array = []
 	if inv:
 		for i in range(inv.get_stored_card_count()):
 			var card = inv.get_stored_card(i)
 			if card is Card:
-				rows_box.add_child(_make_row(card, true))
-				stored += 1
-	if stored == 0:
-		var none := Label.new()
-		none.text = "   (no cards in your card inventory)"
-		none.add_theme_font_size_override("font_size", 13)
-		none.add_theme_color_override("font_color", EmeraldTheme.TEXT_DIM)
-		rows_box.add_child(none)
+				carried.append(card)
+	if not carried.is_empty():
+		rows_box.add_child(_section_label("Card inventory"))
+		for card in carried:
+			rows_box.add_child(_make_row(card, true))
 	custom_minimum_size = Vector2(maxf(560.0, NAME_W + COL_W * _items.size() + ACT_W + 40.0), 600)
 	reset_size()
 
@@ -175,20 +164,24 @@ func _build_header() -> void:
 		c.queue_free()
 	var lbl := Label.new()
 	lbl.text = "Card"
-	lbl.custom_minimum_size = Vector2(NAME_W, 0)
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	lbl.add_theme_color_override("font_color", EmeraldTheme.GOLD)
 	_header.add_child(lbl)
+	if _items.is_empty():
+		# Right beside "Card", no brackets (designer, 2026-12-10).
+		var none := Label.new()
+		none.name = "NoSlots"
+		none.text = "   No worn item has card slots"
+		none.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		none.add_theme_color_override("font_color", EmeraldTheme.TEXT_DIM)
+		none.add_theme_font_size_override("font_size", 13)
+		_header.add_child(none)
+		return
+	lbl.custom_minimum_size = Vector2(NAME_W, 0)
 	for item in _items:
 		var head := ItemHead.new()
 		head.setup(self, item)
 		_header.add_child(head)
-	if _items.is_empty():
-		var none := Label.new()
-		none.text = "(no worn item has card slots)"
-		none.add_theme_color_override("font_color", EmeraldTheme.TEXT_DIM)
-		none.add_theme_font_size_override("font_size", 12)
-		_header.add_child(none)
 
 func _section_label(text: String) -> Label:
 	var l := Label.new()
@@ -234,11 +227,25 @@ func _make_row(card: Card, from_inventory: bool) -> HBoxContainer:
 	row.add_child(act)
 	return row
 
+## A column head's hover: the item's name, its slots, its on-self effect.
+static func item_tooltip(it: ItemData) -> String:
+	var lines: Array[String] = ["%s — %d / %d slots used" % [it.item_name, it.slotted_cards.size(), it.total_card_slots()]]
+	var riders: Array = OnSelfRules.describe(it.get_on_self_bonus())
+	if riders.is_empty():
+		lines.append("No on-self effect")
+	else:
+		for r in riders:
+			var kind: String = OnSelfRules.KIND_TEXT.get(r["wants"], "")
+			var t: String = String(r["text"])
+			t = t[0].to_upper() + t.substr(1)
+			lines.append("On-self: %s%s" % [t, "" if r["wants"] == "any" else ", on %s" % kind])
+	return "\n".join(lines)
+
 # ---------------------------------------------------------------------------
 # Slotting
 # ---------------------------------------------------------------------------
 
-## Whether a drop of `card` on `item`'s column is taken.
+## Whether `card` can be slotted into `item` (its square is lit).
 func can_place(card: Card, item: ItemData) -> bool:
 	return card != null and item != null and card.slotted_in_item != item and item.card_fits(card)
 
@@ -253,7 +260,7 @@ func _changed() -> void:
 		deck_panels._populate()
 	refresh()
 
-## A card dropped on an item's column (or a lit square clicked).
+## A lit square clicked: slot the row's card into the column's item.
 func place(card: Card, item: ItemData) -> void:
 	if not can_place(card, item):
 		return
@@ -543,7 +550,7 @@ func _note(text: String) -> Label:
 	return l
 
 # ---------------------------------------------------------------------------
-# Hover preview and the spring-back of a refused drag
+# Hover preview
 # ---------------------------------------------------------------------------
 
 func show_preview(card: Card, at: Control) -> void:
@@ -562,32 +569,10 @@ func hide_preview() -> void:
 	if deck_panels:
 		deck_panels._on_entry_unhovered()
 
-## A drag the columns refused: a ghost of the card's name flies from the
-## mouse back to its row.
-func spring_back(handle: Control, text: String) -> void:
-	var ghost := Label.new()
-	ghost.text = text
-	ghost.top_level = true
-	ghost.z_index = 310
-	ghost.add_theme_color_override("font_color", EmeraldTheme.GOLD)
-	ghost.add_theme_color_override("font_outline_color", Color.BLACK)
-	ghost.add_theme_constant_override("outline_size", 4)
-	add_child(ghost)
-	ghost.global_position = get_global_mouse_position() - Vector2(10, 10)
-	var tw := ghost.create_tween()
-	tw.tween_property(ghost, "global_position", handle.global_position + Vector2(6, 2), 0.28) \
-		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_callback(ghost.queue_free)
-	var flash := handle.create_tween()
-	handle.modulate = Color(1.4, 1.2, 0.7)
-	flash.tween_property(handle, "modulate", Color.WHITE, 0.4)
-
-
-## A row's card name: hover for the card, drag it onto an item's column.
+## A row's card name: hover for the card.
 class CardHandle extends Label:
 	var panel: ManageDeckPanel
 	var card: Card
-	var _dragging := false
 
 	func setup(p: ManageDeckPanel, c: Card, from_inventory: bool) -> void:
 		panel = p
@@ -598,34 +583,16 @@ class CardHandle extends Label:
 		vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		clip_text = true
 		mouse_filter = Control.MOUSE_FILTER_STOP
-		mouse_default_cursor_shape = Control.CURSOR_DRAG
 		add_theme_font_size_override("font_size", 14)
 		add_theme_color_override("font_color", Color(0.75, 0.95, 0.75) if from_inventory else EmeraldTheme.TEXT)
 		tooltip_text = ""
 		mouse_entered.connect(func(): panel.show_preview(card, self))
 		mouse_exited.connect(func(): panel.hide_preview())
 
-	func _get_drag_data(_at: Vector2) -> Variant:
-		_dragging = true
-		panel.hide_preview()
-		var pv := Label.new()
-		pv.text = card.card_name
-		pv.add_theme_color_override("font_color", EmeraldTheme.GOLD)
-		pv.add_theme_color_override("font_outline_color", Color.BLACK)
-		pv.add_theme_constant_override("outline_size", 4)
-		set_drag_preview(pv)
-		return {"md_card": card}
-
-	func _notification(what: int) -> void:
-		if what == NOTIFICATION_DRAG_END and _dragging:
-			_dragging = false
-			if not get_viewport().gui_is_drag_successful() and is_instance_valid(panel):
-				panel.spring_back(self, card.card_name)
-
 
 ## Where a row crosses an item's column: lit if the card fits the item,
-## shaded if not, a green check where the card sits. Takes the drop of any
-## row's card for its item.
+## shaded if not, a green check where the card sits. Click a lit square to
+## slot the card, the check to take it out.
 class SlotCell extends Control:
 	var panel: ManageDeckPanel
 	var card: Card
@@ -645,7 +612,7 @@ class SlotCell extends Control:
 			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		elif it.card_fits(c):
 			state = "lit"
-			tooltip_text = "%s can go in %s." % [c.card_name, it.item_name]
+			tooltip_text = "Click to slot %s into %s." % [c.card_name, it.item_name]
 			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		else:
 			state = "shaded"
@@ -678,15 +645,10 @@ class SlotCell extends Control:
 				panel.place(card, item)
 				accept_event()
 
-	func _can_drop_data(_at: Vector2, data: Variant) -> bool:
-		return data is Dictionary and data.has("md_card") and panel.can_place(data["md_card"], item)
-
-	func _drop_data(_at: Vector2, data: Variant) -> void:
-		panel.place(data["md_card"], item)
 
 
-## An item's column head: its generic image, its slots used / total, its name
-## on hover. Takes drops like the column's squares.
+## An item's column head: its generic image, its slots used / total; on hover
+## its name and on-self effect.
 class ItemHead extends VBoxContainer:
 	var panel: ManageDeckPanel
 	var item: ItemData
@@ -698,7 +660,7 @@ class ItemHead extends VBoxContainer:
 		custom_minimum_size = Vector2(ManageDeckPanel.COL_W, 0)
 		add_theme_constant_override("separation", 0)
 		mouse_filter = Control.MOUSE_FILTER_STOP
-		tooltip_text = "%s — %d / %d slots used" % [it.item_name, it.slotted_cards.size(), it.total_card_slots()]
+		tooltip_text = ManageDeckPanel.item_tooltip(it)
 		var pic := TextureRect.new()
 		pic.name = "Icon"
 		var subtype: int = it.weapon_subtype if it.item_type == ItemData.ItemType.WEAPON else -1
@@ -717,9 +679,3 @@ class ItemHead extends VBoxContainer:
 		n.add_theme_color_override("font_color", EmeraldTheme.TEXT_DIM if it.get_free_card_slots() > 0 else Color(1.0, 0.6, 0.4))
 		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(n)
-
-	func _can_drop_data(_at: Vector2, data: Variant) -> bool:
-		return data is Dictionary and data.has("md_card") and panel.can_place(data["md_card"], item)
-
-	func _drop_data(_at: Vector2, data: Variant) -> void:
-		panel.place(data["md_card"], item)

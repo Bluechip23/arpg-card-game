@@ -6,7 +6,7 @@
 script = ExtResource("1_4tgbi")
 card_id = "living_armor"
 card_name = "Living Armor"
-description = "Gain Regen until it matches your Fortify's number (the Regen you had when the Fortify began)."
+description = "Gain Regen until it matches your Fortify's number."
 card_type = 1
 card_type_name = "Defense"
 mana_cost = 30

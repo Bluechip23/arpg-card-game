@@ -178,7 +178,9 @@ static func describe(osb: Dictionary, card = null) -> Array:
 			shown = str(v)
 		var say: String = rule["say"]
 		var text: String = say % shown if say.contains("%s") else say
-		if key == "conjure_on_play_id":
+		if key == "heal":
+			text = "heal effects +%s, otherwise heal self %s" % [shown, shown]   # designer's wording, 2026-12-10
+		elif key == "conjure_on_play_id":
 			var cj := Card.create_by_id(str(v))
 			text = "adds %d %s to your hand" % [maxi(1, int(osb.get("conjure_count", 0))), cj.card_name if cj else str(v)]
 		elif key == "mana_reduction" and int(v) > 0:

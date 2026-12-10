@@ -5,7 +5,10 @@ extends SceneTree
 ##    worn item with card slots, headed by its generic image
 ##  - each crossing square: lit if the card fits the item, shaded if not, a
 ##    green check where it sits
-##  - a drag onto a column the card fits slots it; one it doesn't is refused
+##  - clicking a lit square slots the card (no dragging, designer 2026-12-10);
+##    a shaded square does nothing; clicking the check takes the card out
+##  - a column head's hover names the item and its on-self effect
+##  - no hint line and no empty-inventory note
 ##  - a full item asks which card to replace; the replaced card goes back to
 ##    the deck
 ##  - with the deck full and no Culling Stone the swap is blocked; with a
@@ -59,6 +62,12 @@ func _buttons(node: Node, prefix: String) -> Array:
 		if (b as Button).text.begins_with(prefix):
 			out.append(b)
 	return out
+
+func _click(c: Control) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	c._gui_input(ev)
 
 func _in_deck(card: Card) -> bool:
 	var dm = main.deck_manager
@@ -147,21 +156,23 @@ func _run() -> void:
 	_check(_cell(mp, s1, col).state == "lit", "a Sword card's square under the sword is lit")
 	_check(_cell(mp, ax, col).state == "shaded", "an Axe card's square under the sword is shaded")
 
-	# A refused drop: the Axe card does not go into the sword.
-	var ax_cell = _cell(mp, ax, col)
-	_check(not ax_cell._can_drop_data(Vector2.ZERO, {"md_card": ax}), "the sword's column refuses the Axe card")
-	_check(not heads[col]._can_drop_data(Vector2.ZERO, {"md_card": ax}), "so does its head")
+	_check(not mp.has_method("spring_back") and not mp.find_children("*", "Label", true, false).any(
+		func(l): return (l as Label).text.begins_with("Drag a card")), "no drag hint")
+	_check(String(heads[col].tooltip_text).begins_with("Grid Sword"), "the column head's hover names the item")
 
-	# Drag s1 onto the sword's column (any square in it).
-	var any_cell = _cell(mp, ax, col)
-	_check(any_cell._can_drop_data(Vector2.ZERO, {"md_card": s1}), "the sword's column takes a Sword card")
-	any_cell._drop_data(Vector2.ZERO, {"md_card": s1})
+	# A shaded square does nothing when clicked.
+	_click(_cell(mp, ax, col))
 	await _settle(1)
-	_check(s1.slotted_in_item == sword, "the dropped card is slotted in the sword")
+	_check(ax.slotted_in_item == null, "clicking a shaded square slots nothing")
+
+	# Clicking s1's lit square slots it.
+	_click(_cell(mp, s1, col))
+	await _settle(1)
+	_check(s1.slotted_in_item == sword, "clicking the lit square slots the card")
 	_check(_cell(mp, s1, col).state == "slotted", "its square shows the green check")
 
-	# The sword is full: dropping s2 asks which card to replace.
-	_cell(mp, s2, col)._drop_data(Vector2.ZERO, {"md_card": s2})
+	# The sword is full: clicking s2's square asks which card to replace.
+	_click(_cell(mp, s2, col))
 	await _settle(1)
 	_check(mp.popup != null, "a full item asks which card to replace")
 	var msg_ok := false
@@ -219,6 +230,25 @@ func _run() -> void:
 	mp.refresh()
 	var chk = _cell(mp, carried, col)
 	_check(chk != null and chk.state == "slotted", "the slotted card's square is checked")
+	_click(chk)
+	await _settle(1)
+	_check(carried.slotted_in_item == null, "clicking the check takes the card out")
+
+	# Hover text of an item with an on-self rider (Band of Aid).
+	var boa := ItemData.create("band_of_aid")
+	var tip := ManageDeckPanel.item_tooltip(boa)
+	_check(tip.begins_with("Band of Aid") and tip.contains("On-self: Heal effects +1, otherwise heal self 1"),
+		"an item's hover shows its on-self effect: " + tip.replace("\n", " | "))
+	_check(ManageDeckPanel.item_tooltip(sword).contains("No on-self effect"), "and says so when there is none")
+
+	# No carried cards: no inventory section and no note about it.
+	inv.stored_cards.clear()
+	mp.refresh()
+	var notes := false
+	for l in mp.rows_box.find_children("*", "Label", true, false):
+		if (l as Label).text.contains("Card inventory") or (l as Label).text.contains("no cards"):
+			notes = true
+	_check(not notes, "an empty card inventory adds no rows or notes")
 	mp.close()
 
 	print("=== %d failure(s) ===" % failures)
