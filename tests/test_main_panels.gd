@@ -139,8 +139,9 @@ func _deck_panels() -> void:
 	dp.open_manage()
 	_check(dp.manage_panel != null and dp.manage_panel.visible, "Manage Deck panel opens")
 	_check(_main.window_layer().get_node_or_null("ManageDeckPanel") != null, "ManageDeckPanel lives on the window layer (above the HUD)")
-	_check(dp._md_deck_list != null and dp._md_deck_list.get_child_count() > 0, "manage panel lists %d deck rows" % (dp._md_deck_list.get_child_count() if dp._md_deck_list else -1))
-	dp.manage_panel.visible = false
+	var rows: int = dp.manage_panel.rows_box.find_children("Row", "", false, false).size()
+	_check(rows > 0, "manage panel lists %d card rows" % rows)
+	dp.manage_panel.close()
 	dp.close()
 	_check(not dp.is_showing() and not dp._card_preview.visible, "close() hides list + preview")
 	_main.hud_icon_bar.deck_pressed.emit()

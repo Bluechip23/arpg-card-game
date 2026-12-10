@@ -1732,26 +1732,23 @@ func _setup_action_buttons() -> void:
 	# Attack button (top): sword + damage + tempo cost + attacks until the
 	# speed proc. Damage renders red beside the sword, so the button hosts an
 	# HBox of labels instead of the single-colour built-in text.
-	_attack_button = Button.new()
+	# Space is its only hotkey (designer, 2026-12-10): the tooltip heads with
+	# a space-bar keycap, and says how many swings until the speed proc.
+	var atk_btn := IconTooltipButton.new()
+	atk_btn.tooltip_key = "Space"
+	atk_btn.tooltip_title = "Auto attack"
+	_attack_button = atk_btn
 	_attack_button.name = "AttackButton"
 	_attack_button.custom_minimum_size = Vector2(0, 36)
 	_attack_button.size_flags_horizontal = Control.SIZE_FILL
-	_attack_button.tooltip_text = "Auto attack [~]: %d base + STR modifier damage. Costs 5 tempo. Press ~ or click, then click an enemy in melee range." % PlayerStats.BASIC_ATTACK_BASE_DAMAGE
+	_attack_button.tooltip_text = _attack_tooltip(5, 1, 0, false)
 	_attack_button.pressed.connect(_on_attack_pressed)
-	# Hotkey badge in the top-left corner, matching the draw button's cost badge.
-	var atk_key_label := Label.new()
-	atk_key_label.text = "~"
-	atk_key_label.add_theme_font_size_override("font_size", 10)
-	atk_key_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
-	atk_key_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	atk_key_label.add_theme_constant_override("outline_size", 4)
-	atk_key_label.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	atk_key_label.offset_left = 3.0
-	atk_key_label.offset_right = 16.0
-	atk_key_label.offset_top = 0.0
-	atk_key_label.offset_bottom = 12.0
-	atk_key_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_attack_button.add_child(atk_key_label)
+	# Hotkey badge in the top-left corner: a small space-bar keycap.
+	var atk_key := IconTooltip.key_cap("Space", 0.0, 7)
+	atk_key.name = "HotkeyBadge"
+	atk_key.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	atk_key.position = Vector2(5, 3)
+	_attack_button.add_child(atk_key)
 	var atk_row := HBoxContainer.new()
 	atk_row.set_anchors_preset(Control.PRESET_FULL_RECT)
 	atk_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -8986,6 +8983,19 @@ func _basic_attack_tempo() -> int:
 		return 5 + Card.CONDITIONAL_RANGED_TEMPO_PENALTY
 	return 5
 
+## The auto attack's hover words (its Space keycap heads the window): damage,
+## tempo, how to aim it, and the swings left until the attack speed proc.
+func _attack_tooltip(tempo: int, reach: int, until_proc: int, proc_ready: bool) -> String:
+	var lines: Array[String] = [
+		"%d base + STR modifier damage. Costs %d tempo." % [PlayerStats.BASIC_ATTACK_BASE_DAMAGE, tempo],
+		"Press Space or click, then click an enemy within %s." % ("melee range" if reach == 1 else "%d tiles (bow)" % reach),
+	]
+	if proc_ready:
+		lines.append("Attack speed proc ready: this attack costs half tempo.")
+	else:
+		lines.append("%d until next attack speed proc" % until_proc)
+	return "\n".join(lines)
+
 func _update_attack_button_text() -> void:
 	## Refreshes the auto attack button: the red damage number beside the
 	## sword, the tempo cost / attacks-until-proc readout, and the proc glow.
@@ -9007,8 +9017,7 @@ func _update_attack_button_text() -> void:
 			_attack_tempo_label.text = "%dT (%d)" % [base_tempo, proc_count]
 		if _attack_button:
 			var reach := _basic_attack_reach()
-			_attack_button.tooltip_text = "Auto attack [~]: %d base + STR modifier damage. Costs %d tempo. Press ~ or click, then click an enemy within %s." % [
-				PlayerStats.BASIC_ATTACK_BASE_DAMAGE, base_tempo, "melee range" if reach == 1 else "%d tiles (bow)" % reach]
+			_attack_button.tooltip_text = _attack_tooltip(base_tempo, reach, proc_count, proc_active)
 
 		# Glow red when the dex proc is active (next attack benefits from it):
 		# the stone face under a hot red cast.
@@ -14865,11 +14874,6 @@ func _input(event: InputEvent) -> void:
 		if HeldMoveKeys.is_move_key(event.keycode):
 			_held_move.press(event.keycode)
 			_wasd_step(HeldMoveKeys.dir_for(event.keycode))
-			return
-
-		# ~ (the key left of 1): arm the auto attack, same as clicking its button.
-		if event.keycode == KEY_QUOTELEFT or event.keycode == KEY_ASCIITILDE:
-			_on_attack_pressed()
 			return
 
 		# Card selection — keys map to persistent number-row slots, not hand order.

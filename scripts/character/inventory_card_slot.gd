@@ -69,7 +69,7 @@ func _on_self_description() -> String:
 	if item.on_self_block > 0:
 		parts.append("+%d block to slotted card" % item.on_self_block)
 	if item.on_self_heal > 0:
-		parts.append("+%d heal to slotted card (heals you %d if it doesn't heal)" % [item.on_self_heal, item.on_self_heal])
+		parts.append("Heals %d to target" % item.on_self_heal)   # kept short (designer, 2026-12-10)
 	if item.on_self_self_heal > 0:
 		parts.append("heals you %d on every slotted play" % item.on_self_self_heal)
 	if item.on_self_mana_reduction > 0:

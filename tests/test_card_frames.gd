@@ -16,6 +16,22 @@ extends SceneTree
 
 var failures := 0
 
+## The fade strength every frame strip carries (-1 if they differ or none).
+func _band_fade(ui: CardUI) -> float:
+	var bands: Node = ui.get_node_or_null("Panel/FrameBands")
+	if bands == null or bands.get_child_count() == 0:
+		return -1.0
+	var v := -1.0
+	for c in bands.get_children():
+		var m := (c as CanvasItem).material as ShaderMaterial
+		if m == null:
+			return -1.0
+		var sv: float = m.get_shader_parameter("strength")
+		if v >= 0.0 and absf(sv - v) > 0.001:
+			return -1.0
+		v = sv
+	return v
+
 func _check(cond: bool, msg: String) -> void:
 	if cond:
 		print("  PASS: %s" % msg)
@@ -52,14 +68,25 @@ func _run() -> void:
 	await process_frame
 	var wash_node: Panel = inst.get_node_or_null("Panel/TextWash")
 	_check(wash_node == null or not wash_node.visible, "no box behind the text")
+	# The fade sits in the frame strips, through the frame's text mask, so it
+	# covers the rules box's picture only (designer, 2026-12-10): no rect.
 	var fade_node: Control = inst.get_node_or_null("Panel/TextFade")
-	_check(fade_node != null and fade_node.visible, "a short text's corner picture is faded too")
+	_check(fade_node == null or not fade_node.visible, "no rectangle laid over the rules box")
+	_check(_band_fade(inst) > 0.5, "a short text's corner picture is faded too")
 	var long_inst := _face("psionic_flow")
 	await process_frame
 	await process_frame
-	var lf: Control = long_inst.get_node_or_null("Panel/TextFade")
-	_check(lf != null and lf.visible, "a text over the corner picture fades it")
+	_check(_band_fade(long_inst) > 0.5, "a text over the corner picture fades it")
 	long_inst.queue_free()
+	# Every painted frame has its mask: clear over the frame's emblems.
+	for k in CardUI.FRAMES:
+		var mpath: String = String(CardUI.FRAMES[k]["bare"]["tex"]).replace("_bare.png", "_textmask.png")
+		_check(ResourceLoader.exists(mpath), "the %s frame has a text mask" % k)
+	var amask: Image = (load("res://assets/textures/cards/frame_attack_textmask.png") as Texture2D).get_image()
+	_check(amask.get_pixel(172, 400).r < 0.1, "the Attack sword's grip is not faded")
+	_check(amask.get_pixel(100, 360).r > 0.9, "the Attack picture beside it is")
+	var dmask: Image = (load("res://assets/textures/cards/frame_defensive_textmask.png") as Texture2D).get_image()
+	_check(dmask.get_pixel(157, 390).r < 0.1, "the Defense shield is not faded")
 	var icons_shown := true
 	for c in inst._mana_badge.get_children() + inst._tempo_badge.get_children():
 		if c is TextureRect and not c.visible:

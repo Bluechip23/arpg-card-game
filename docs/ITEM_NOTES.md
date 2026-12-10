@@ -236,6 +236,7 @@ Wands, books and orbs share a hand; anything marked STAFF demands both
 (Inventory.is_two_hand_only). Orbs are wands with a rounder silhouette.
 The books (Fire/Frost/Earth Book) keep the TOME weapon subtype, but the
 Tome slot label was folded into Wand on 2026-10-20: their slots take Wand cards.
+The word "Tome" was taken out of everything the player reads on 2026-12-10 (designer): Wand cards list only "Wands" under Slots into, and the books' type line reads Wand. The TOME enum values stay for save compat.
 ### `wand_of_the_phoenix_feather`
 From the Ashes healing x8 / regen 3/4 at Lv.3 is read live off item_level
 (see _execute_from_the_ashes in Card).
