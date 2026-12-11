@@ -61,6 +61,7 @@ const STATUS := {
 	# The player's.
 	"lost_in_the_labyrinth": "status_lost_in_the_labyrinth",
 	"marvolos_misunderstanding": "status_marvolos_misunderstanding",
+	"soul_mourning": "game_78",  # a wailing blue spirit
 }
 
 # ---------------------------------------------------------------------------

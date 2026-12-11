@@ -1033,6 +1033,7 @@ func get_display_description(effective: Dictionary) -> String:
 	if rng_outcomes_data.size() > 0 and has_been_rolled():
 		text = get_colored_description()
 	text = live_sticky_text(text)
+	text = live_erase_text(text)
 	if effective.is_empty():
 		return text
 	for kind in ["damage", "block", "heal"]:
@@ -1082,6 +1083,20 @@ func live_sticky_text(text: String) -> String:
 		_sticky_re = RegEx.new()
 		_sticky_re.compile("(?i)(sticky\\s+)\\d+")
 	return _sticky_re.sub(text, "${1}%d" % sticky_uses_left())
+
+static var _erase_re: RegEx = null
+
+## "Erase N" in a description reads the tempo LEFT on the card's fuse, so
+## the face counts down as tempo passes (Lightly Dazed: Erase 40 → 39 → …).
+## "Erased after use" / "erased when played" carry no number and stay as
+## they are.
+func live_erase_text(text: String) -> String:
+	if erase_tempo <= 0 or erase_tempo_remaining >= erase_tempo:
+		return text
+	if _erase_re == null:
+		_erase_re = RegEx.new()
+		_erase_re.compile("(?i)\\b(erase\\s+)\\d+")
+	return _erase_re.sub(text, "${1}%d" % maxi(0, erase_tempo_remaining))
 
 ## Words that identify which number in a description belongs to which stat,
 ## so two stats sharing the same base value (e.g. Fortify Alliance's 5 heal

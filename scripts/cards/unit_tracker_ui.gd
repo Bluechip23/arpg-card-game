@@ -52,7 +52,7 @@ func _ready() -> void:
 
 	# Toggle button at top
 	_toggle_btn = Button.new()
-	_toggle_btn.text = "_ Enemies"
+	_toggle_btn.text = "Enemies"
 	_toggle_btn.custom_minimum_size = Vector2(90, 22)
 	_toggle_btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	var btn_style = StyleBoxFlat.new()
@@ -213,10 +213,7 @@ func _on_toggle() -> void:
 	_update_toggle_text(count)
 
 func _update_toggle_text(count: int = 0) -> void:
-	if collapsed or allies_open:
-		_toggle_btn.text = "+ Enemies (%d)" % count
-	else:
-		_toggle_btn.text = "_ Enemies (%d)" % count
+	_toggle_btn.text = "Enemies (%d)" % count
 
 # ============================================
 # SINGLE ENEMY ENTRY (square + info below)
@@ -677,7 +674,7 @@ func _process(delta: float) -> void:
 			_set_allies_open(false)
 		_layout_tabs()
 		visible = _toggle_btn.visible or shown
-	_ally_btn.text = ("_ " if allies_open else "+ ") + "Allies & Summons (%d)" % allies.size()
+	_ally_btn.text = "Allies & Summons (%d)" % allies.size()
 	if allies_open:
 		var sig := _ally_sig(allies)
 		if sig != _ally_signature:
