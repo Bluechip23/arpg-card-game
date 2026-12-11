@@ -1341,6 +1341,6 @@ func _test_misc_items() -> void:
 		_check(c != null, "%s exists" % row[0])
 		if c == null:
 			continue
-		var mana: int = c.maintain_cost if c.card_type == Card.CardType.POWER and c.maintain_cost > 0 else c.mana_cost
+		var mana: int = c.maintain_cost if c.auto_maintain and c.maintain_cost > 0 else c.mana_cost
 		_check((int(row[1]) < 0 or mana == int(row[1])) and c.tempo_cost == int(row[2]),
 			"%s costs %s mana, %d tempo as its item says (%d, %d)" % [row[0], str(row[1]) if int(row[1]) >= 0 else "-", row[2], mana, c.tempo_cost])

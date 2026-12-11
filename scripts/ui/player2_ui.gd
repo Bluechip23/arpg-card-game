@@ -451,8 +451,6 @@ func _build_p2_card_preview_content(card: Card, preview: PanelContainer) -> void
 			type_lbl.add_theme_color_override("font_color", Color(0.3, 0.5, 1))
 		Card.CardType.UTILITY:
 			type_lbl.add_theme_color_override("font_color", Color(0.3, 1, 0.3))
-		Card.CardType.POWER:
-			type_lbl.add_theme_color_override("font_color", Color(0.8, 0.5, 1.0))
 		Card.CardType.ENCHANTMENT:
 			type_lbl.add_theme_color_override("font_color", Color(0.2, 0.9, 0.8))
 	vbox.add_child(type_lbl)

@@ -6,9 +6,9 @@ extends SceneTree
 ## thing while its factory wires another.
 ## Run: godot --headless --path . --script tests/test_card_keywords.gd
 
-const VOCABULARY := ["attack", "defense", "utility", "power", "reaction", "enchantment", "unplayable",
+const VOCABULARY := ["attack", "defense", "utility", "reaction", "enchantment", "unplayable",
 	"spell", "offensive", "melee", "ranged", "conditional", "aoe", "self", "ally", "allies", "enemy", "point", "no_target"]
-const TYPE_NAMES := ["attack", "defense", "utility", "reaction", "unplayable", "power", "enchantment"]
+const TYPE_NAMES := ["attack", "defense", "utility", "reaction", "unplayable", "enchantment"]
 
 var failures := 0
 var checked := 0

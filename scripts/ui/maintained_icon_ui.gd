@@ -1,7 +1,7 @@
 class_name MaintainedIconUI
 extends PanelContainer
 
-## HUD badge for active maintained Power cards, shown in the top status row
+## HUD badge for active maintained cards, shown in the top status row
 ## next to HP and the other buffs. One shared card icon with an xN count
 ## (like buff/debuff stacks); hovering lists every maintained card as
 ## "Card Name: description". Clicking opens the maintained-cards list panel

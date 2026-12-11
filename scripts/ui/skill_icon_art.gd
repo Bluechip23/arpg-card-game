@@ -493,6 +493,7 @@ const CARDS := {
 	"wrath_of_the_sea": "rpg_11", "gargle_and_spit": "rpg_11", "psionic_flow": "game_3",
 	"mind_over_matter": "game_63", "mind_mend": "game_63", "mana_surge": "game_6",
 	"gain_mana": "game_6", "djinn_wish": "game_73", "heavy_greedy_cheese": "game_60", "hope_this_works": "game_73",
+	"lodestone_field": "game_74", "ember_heart": "game_74",  # kept from the old Power pool
 	"the_lights_favor": "rpg_5", "gift_from_the_gods": "pack_18", "halo": "pack_23",
 	"balance_of_alnilam": "game_88", "protection_from_alnitak": "game_12",
 	"curse_of_the_living": "pack_3", "the_nibelung_curse": "pack_3",
@@ -559,7 +560,6 @@ const CARD_POOLS := {
 	"UTILITY_SPELL": ["rpg_41", "rpg_47", "game_6", "game_3", "rpg_53", "game_36", "pack_17"],
 	"UTILITY_TRAP": ["game_45", "game_53", "pack_4", "pack_98"],
 	"REACTION": ["game_37", "rpg_68", "rpg_44", "pack_33", "game_11", "pack_75"],
-	"POWER": ["rpg_42", "rpg_90", "game_64", "pack_30", "rpg_50", "game_74"],
 	"ENCHANTMENT": ["game_29", "rpg_53", "game_25", "game_36", "game_73", "rpg_86"],
 	"UNPLAYABLE": ["game_10", "rpg_10", "pack_3", "rpg_77", "game_40"],
 }

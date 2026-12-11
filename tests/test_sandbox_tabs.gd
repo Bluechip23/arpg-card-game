@@ -70,7 +70,7 @@ func _initialize() -> void:
 	var spells_ok := true
 	for cid in sb._cards_of_type("Spell") + sb._cards_of_type("Attack") + sb._cards_of_type("Offensive"):
 		var c := Card.create_by_id(cid)
-		if c.card_type in [Card.CardType.REACTION, Card.CardType.POWER, Card.CardType.DEFENSE, Card.CardType.UTILITY] \
+		if c.card_type in [Card.CardType.REACTION, Card.CardType.DEFENSE, Card.CardType.UTILITY] \
 				or c.maintain_cost > 0 or c.has_keyword("utility") or c.has_keyword("defense"):
 			spells_ok = false
 	_check(spells_ok, "no Instant, Maintain, Defensive or Utility card is listed as Spell, Attack or Offensive")

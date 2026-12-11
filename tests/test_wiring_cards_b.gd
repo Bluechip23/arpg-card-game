@@ -668,7 +668,13 @@ func _t_exhausted_assault() -> void:
 	var r := _play(c, en)
 	_check(_costs(r, 40, 3), "Exhausted Assault costs 40 mana / 3 tempo with mana (%s)" % _cost_str(r))
 	_check(_lost(en) == per * 3, "Exhausted Assault deals 4 damage 3 times (%d, want %d)" % [_lost(en), per * 3])
-	_check(main.glut_tempo_remaining > 0 and main.glut_tempo_remaining <= 10, "Glut 10 after it resolves (%d)" % main.glut_tempo_remaining)
+	# Glut lasts its full printed length AFTER the play (designer,
+	# 2026-11-12): the card's own ticks left after it resolves run first.
+	var guard := 0
+	while tm._owner_busy_ticks(0) > 0 and guard < 20:
+		tm._process_one_tick()
+		guard += 1
+	_check(main.glut_tempo_remaining == 10, "Glut 10 once the play is over (%d)" % main.glut_tempo_remaining)
 	_reset()
 	stats.current_mana = 0
 	var c2 := Card.create_by_id("exhausted_assault")

@@ -378,7 +378,7 @@ func _test_granted_card_numbers() -> void:
 			"mage_shield", "preemptive_answer", "close_is_favored"]:
 		_check(Card.create_by_id(cid).card_type == Card.CardType.REACTION, "%s is an instant" % cid)
 	for cid in ["spirit_bow", "curse_of_the_living", "element_pollination"]:
-		_check(Card.create_by_id(cid).card_type == Card.CardType.POWER, "%s is a Maintain" % cid)
+		_check(Card.create_by_id(cid).auto_maintain and Card.create_by_id(cid).maintain_cost > 0, "%s is a Maintain" % cid)
 
 # ---------------------------------------------------------------- riders
 

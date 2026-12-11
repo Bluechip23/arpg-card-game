@@ -3309,8 +3309,6 @@ func _on_hand_card_hovered(card: Card, card_ui: CardUI) -> void:
 			type_lbl.add_theme_color_override("font_color", Color(0.3, 0.5, 1))
 		Card.CardType.UTILITY:
 			type_lbl.add_theme_color_override("font_color", Color(0.3, 1, 0.3))
-		Card.CardType.POWER:
-			type_lbl.add_theme_color_override("font_color", Color(0.8, 0.5, 1.0))
 		Card.CardType.ENCHANTMENT:
 			type_lbl.add_theme_color_override("font_color", Color(0.2, 0.9, 0.8))
 	info_row.add_child(type_lbl)
@@ -7468,7 +7466,7 @@ func _on_dexterity_proc() -> void:
 	_update_attack_button_text()
 
 func _on_maintained_cards_broken() -> void:
-	## Called when player's mana hits 0 - all maintained Power cards are discarded
+	## Called when player's mana hits 0 - all maintained cards are discarded
 	deck_manager.break_all_maintained_cards()
 	_maintained_list.refresh()
 	print("[MAIN] All maintained cards broken due to mana depletion!")
@@ -7965,7 +7963,7 @@ func _on_tempo_threshold_reached(times: int) -> void:
 		player.pause_movement()
 
 	for i in range(times):
-		# Maintained Power card effects (Halo healing, etc.)
+		# Maintained card effects (Halo healing, etc.)
 		_process_maintained_card_effects()
 
 		# Statuses belong to the character who carries them, not to whoever
@@ -8123,7 +8121,7 @@ func _cycle_status_start(cp) -> void:
 					add_battle_log("Shocked arcs %d damage to an ally!" % ally_dmg, Color(1.0, 0.9, 0.3))
 
 func _process_maintained_card_effects() -> void:
-	## Process ongoing effects from maintained Power cards each tempo cycle.
+	## Process ongoing effects from maintained cards each tempo cycle.
 	_burn_flame_zones()
 	NewCardsA.cycle(self)  # Spirit Armor, Lodestone Field
 	var maintained_result := deck_manager.process_maintained_cards()

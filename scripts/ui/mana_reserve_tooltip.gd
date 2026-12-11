@@ -1,7 +1,7 @@
 class_name ManaReserveTooltip
 extends Control
 
-## Invisible overlay on the mana bar. While maintained Power cards are
+## Invisible overlay on the mana bar. While maintained cards are
 ## reserving mana, hovering the bar shows how much each card reserves:
 ## "Card Name: NM reserved".
 
