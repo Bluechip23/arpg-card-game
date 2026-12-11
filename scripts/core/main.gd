@@ -3351,9 +3351,9 @@ func _on_hand_card_hovered(card: Card, card_ui: CardUI) -> void:
 	var desc_lbl := RichTextLabel.new()
 	desc_lbl.bbcode_enabled = true
 	if card.rng_outcomes_data.size() > 0 and card.has_been_rolled():
-		desc_lbl.text = card.live_sticky_text(card.get_colored_description())
+		desc_lbl.text = card.live_erase_text(card.live_sticky_text(card.get_colored_description()))
 	else:
-		desc_lbl.text = card.live_sticky_text(card.description)
+		desc_lbl.text = card.live_erase_text(card.live_sticky_text(card.description))
 	desc_lbl.fit_content = true
 	desc_lbl.scroll_active = false
 	desc_lbl.custom_minimum_size = Vector2(180, 0)
@@ -3935,6 +3935,15 @@ func _refresh_hand_card_values() -> void:
 		return
 	for child in hand_container.get_children():
 		if child is CardUI:
+			child.update_chance_display()
+
+## Erase fuses fall with every tempo: re-print the faces of hand cards
+## carrying one, so "Erase N" on the card counts down as it burns.
+func _refresh_erase_countdowns() -> void:
+	if not hand_container:
+		return
+	for child in hand_container.get_children():
+		if child is CardUI and child.get_card() != null and child.get_card().erase_tempo > 0:
 			child.update_chance_display()
 
 #endregion
@@ -6161,6 +6170,7 @@ func _on_tempo_advanced(global_total: int, amount: int) -> void:
 		var tdm := _deck_for_player(tp)
 		if tdm:
 			tdm.tick_temp_mods(amount)
+	_refresh_erase_countdowns()
 	_update_smoke_zones(amount)
 	NewCardsE.on_tempo(self, amount)  # batch E clocks: the Ward, fog, crates, lions
 	NewCardsF.on_tempo(self, amount)  # Shock Absorber's balls of lightning
