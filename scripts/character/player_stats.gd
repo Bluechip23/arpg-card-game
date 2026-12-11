@@ -231,6 +231,14 @@ var next_odds_boost: float = 0.0  # Loaded Die / House Money: rides every chance
 
 ## Total % chance boost for card rolls: equipment/buff sources (chance_boost)
 ## plus Jeremy's Tricks of Death, read live from its rank (+5%..12%).
+## The standing crit chance (percent) the character panel shows: innate base,
+## sphere grid, gear, quest boons, the smoke-bomb aura and Tactician's Eye —
+## everything BuffManager.crit_chance adds that is not a one-shot or a buff.
+## Summed the same way (the fractional sources together, then truncated).
+func get_standing_crit_chance() -> int:
+	var flat := sphere_bonus_crit + equipment_crit_bonus + quest_crit_bonus + aura_crit_bonus
+	return base_crit_chance + int(flat) + get_hand_size_crit_bonus()
+
 func get_chance_boost() -> float:
 	var total := chance_boost
 	if has_skill_tree_passive("tricks_of_death"):
@@ -296,7 +304,7 @@ var sphere_bonus_thorns: int = 0      # Damage dealt to attackers when hit
 var sphere_bonus_damage: int = 0      # Flat bonus to all attacks
 var sphere_bonus_heal_power: int = 0  # Extra HP from heal cards
 var sphere_bonus_crit: float = 0.0    # Extra crit chance (percentage points)
-var sphere_bonus_armor: int = 0       # Starting armor each combat
+var sphere_bonus_armor: int = 0       # Sphere "Armor +X": armor granted once, on unlock (it wears down like any armor)
 var sphere_bonus_regen: int = 0       # Health regenerated per tempo cycle
 var sphere_bonus_armor_per_cycle: int = 0  # Armor gained per tempo cycle
 var sphere_bonus_life_steal: float = 0.0   # Percentage of damage healed (e.g. 2.0 = 2%)
@@ -969,6 +977,8 @@ func save_progression() -> Dictionary:
 		"damage_resistances": damage_resistances.duplicate(true),
 		# Skill tree passives
 		"skill_tree_passives": skill_tree_passives.duplicate(),
+		# Soul Mourning: each death's spot and what it holds until reclaimed
+		"soul_mournings": soul_mournings.duplicate(true),
 	}
 	# Equipment-derived channel fields (see EQUIPMENT_SAVE_FIELDS).
 	for f in EQUIPMENT_SAVE_FIELDS:
@@ -1082,6 +1092,7 @@ func restore_progression(data: Dictionary) -> void:
 	for f in EQUIPMENT_SAVE_FIELDS:
 		if data.has(f):
 			set(f, data[f])
+	soul_mournings = (data.get("soul_mournings", []) as Array).duplicate(true)
 	# Skill tree passives. assign() converts untyped arrays (JSON-restored
 	# saves) into the typed Array[String] instead of failing the assignment.
 	if data.has("skill_tree_passives"):
@@ -1110,7 +1121,8 @@ func restore_progression(data: Dictionary) -> void:
 
 func recalculate_derived_stats() -> void:
 	var base_hand := character_data.base_hand_size if character_data else 4
-	hand_size = maxi(1, base_hand + get_wisdom_hand_bonus() + equipment_hand_bonus + temp_hand_modifier)
+	hand_size = maxi(1, base_hand + get_wisdom_hand_bonus() + equipment_hand_bonus + temp_hand_modifier \
+		- get_soul_mourning_hand_penalty())
 	refresh_det_vitality()
 	_announce_action_point_maxima()
 	stats_updated.emit()
@@ -1694,7 +1706,7 @@ func consume_pending_dex_bonus_damage() -> int:
 	return b
 
 func get_effective_spell_damage(base_damage: int) -> int:
-	# INT: +1 damage per point (flat). Wizard Hat: "your next spell card gains
+	# INT: +0.5 damage per point (flat, rounded down). Wizard Hat: "your next spell card gains
 	# +5" — only while that spell card resolves (active_spell_power_bonus), so
 	# zone ticks, Harness Lightning or snowballs never pick up the armed bonus.
 	return max(1, _apply_highground(base_damage + get_intelligence_spell_bonus() + enchantment_damage_bonus + sphere_bonus_damage + active_spell_power_bonus))
@@ -2462,7 +2474,7 @@ func refund_action_cost(mana_amount: int, health_amount: int = 0) -> void:
 	## amounts, no healing/regen bonuses, capped at the maxima. Health covers
 	## plays paid with Demonic Rage.
 	if mana_amount > 0:
-		current_mana = minf(current_mana + mana_amount, float(max_mana))
+		current_mana = minf(current_mana + mana_amount, float(get_available_max_mana()))
 		mana_changed.emit(current_mana, max_mana)
 	if health_amount > 0:
 		current_health = mini(current_health + health_amount, max_health)
@@ -2493,9 +2505,10 @@ func gain_mana(amount: int) -> void:
 # ============================================
 
 func get_available_max_mana() -> int:
-	## Max mana minus mana reserved by maintained cards, plus any temporary
-	## mana — which deliberately eclipses the maximum while it lasts.
-	return max(0, max_mana - maintained_mana) + current_temp_mana
+	## Max mana minus mana reserved by maintained cards and the share Soul
+	## Mourning holds back, plus any temporary mana — which deliberately
+	## eclipses the maximum while it lasts.
+	return max(0, max_mana - maintained_mana - get_soul_mourning_mana_lock()) + current_temp_mana
 
 func reserve_mana(amount: int) -> void:
 	## Reserve mana for a maintained Power card
@@ -2816,9 +2829,10 @@ func _level_up() -> void:
 	unspent_stat_points += STAT_POINTS_PER_LEVEL
 	unspent_passive_points += PASSIVE_POINTS_PER_LEVEL
 
-	# Full health and mana on level up
+	# Full health and mana on level up (mana up to what is not held back:
+	# maintained cards, Soul Mourning).
 	current_health = max_health
-	current_mana = max_mana
+	current_mana = get_available_max_mana()
 	health_changed.emit(current_health, max_health)
 	mana_changed.emit(current_mana, max_mana)
 
@@ -2827,6 +2841,97 @@ func _level_up() -> void:
 	leveled_up.emit(current_level)
 	xp_changed.emit(current_xp, get_xp_to_next_level())
 
+#endregion
+#region SOUL MOURNING
+# ============================================
+# SOUL MOURNING
+# ============================================
+## Dying leaves a Soul Mourning on the tile the hero fell (designer,
+## 2026-12-11). Each one holds back 10% of the current level's XP, 1 hand
+## size and 10% of max mana. Standing on that tile and pressing Shift
+## reclaims it: all of it comes back, the XP included. They stack — a hero
+## can carry several, one per spot.
+const SOUL_MOURNING_XP_SHARE: float = 0.10    # of the XP the current level needs
+const SOUL_MOURNING_MANA_SHARE: float = 0.10  # of max mana, per Soul Mourning
+const SOUL_MOURNING_HAND_PENALTY: int = 1     # hand size, per Soul Mourning
+
+signal soul_mournings_changed
+
+## One entry per death: {"world": int, "interior": String, "cell": [x, y],
+## "xp": int (the XP it holds), "location": String (for the hover text)}.
+## Plain values only, so it saves to disk as it is.
+var soul_mournings: Array = []
+
+func get_soul_mourning_count() -> int:
+	return soul_mournings.size()
+
+func get_soul_mourning_hand_penalty() -> int:
+	return soul_mournings.size() * SOUL_MOURNING_HAND_PENALTY
+
+## Mana Soul Mourning holds back: 10% of max mana for each one carried.
+func get_soul_mourning_mana_lock() -> int:
+	return floori(max_mana * SOUL_MOURNING_MANA_SHARE * soul_mournings.size())
+
+## The XP held by every Soul Mourning carried.
+func get_soul_mourning_xp() -> int:
+	var total := 0
+	for sm in soul_mournings:
+		total += int(sm.get("xp", 0))
+	return total
+
+## A death: take the penalty and remember where it can be reclaimed. The XP
+## comes out of the current level's bar only — a death never costs a level.
+func add_soul_mourning(world_level: int, interior_id: String, cell: Vector2i, location: String = "") -> Dictionary:
+	var xp_lost := mini(current_xp, floori(get_xp_to_next_level() * SOUL_MOURNING_XP_SHARE))
+	current_xp -= xp_lost
+	total_xp = maxi(0, total_xp - xp_lost)
+	var entry := {"world": world_level, "interior": interior_id, "cell": [cell.x, cell.y],
+		"xp": xp_lost, "location": location}
+	soul_mournings.append(entry)
+	recalculate_derived_stats()
+	current_mana = minf(current_mana, float(get_available_max_mana()))
+	mana_changed.emit(current_mana, max_mana)
+	xp_changed.emit(current_xp, get_xp_to_next_level())
+	soul_mournings_changed.emit()
+	print("[STATS] Soul Mourning #%d: -%d XP, -%d hand size, %d mana held back" % [
+		soul_mournings.size(), xp_lost, SOUL_MOURNING_HAND_PENALTY, get_soul_mourning_mana_lock()])
+	return entry
+
+## Indices of the Soul Mournings left on this tile (newest last).
+func soul_mournings_at(world_level: int, interior_id: String, cell: Vector2i) -> Array[int]:
+	var out: Array[int] = []
+	for i in range(soul_mournings.size()):
+		var sm: Dictionary = soul_mournings[i]
+		var c: Array = sm.get("cell", [])
+		if int(sm.get("world", -1)) == world_level and str(sm.get("interior", "")) == interior_id \
+				and c.size() == 2 and int(c[0]) == cell.x and int(c[1]) == cell.y:
+			out.append(i)
+	return out
+
+## Reclaim every Soul Mourning on this tile: the hand size and mana return,
+## and the XP is given back (it can level the hero up). Returns how many.
+func reclaim_soul_mournings_at(world_level: int, interior_id: String, cell: Vector2i) -> Dictionary:
+	var at := soul_mournings_at(world_level, interior_id, cell)
+	if at.is_empty():
+		return {"count": 0, "xp": 0}
+	var xp := 0
+	for i in range(at.size() - 1, -1, -1):
+		xp += int(soul_mournings[at[i]].get("xp", 0))
+		soul_mournings.remove_at(at[i])
+	recalculate_derived_stats()
+	mana_changed.emit(current_mana, max_mana)
+	soul_mournings_changed.emit()
+	if xp > 0:
+		current_xp += xp
+		total_xp += xp
+		xp_changed.emit(current_xp, get_xp_to_next_level())
+		while current_xp >= get_xp_to_next_level():
+			_level_up()
+	print("[STATS] Reclaimed %d Soul Mourning(s): +%d XP" % [at.size(), xp])
+	return {"count": at.size(), "xp": xp}
+
+#endregion
+#region STAT ALLOCATION
 func apply_stat_allocation(allocations: Dictionary) -> bool:
 	## Spend banked level-up stat points. allocations: stat name -> points
 	## (e.g. {"strength": 2, "agility": 1}). Partial spends are fine — the

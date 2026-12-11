@@ -788,6 +788,12 @@ func compute_play_cost(card: Card, index: int, target = null, debuff_mgr = null,
 		mana_cost = 0
 	return {"mana": mana_cost, "arash_life": arash_life_cost}
 
+## A refused play: printed, and handed back with a "reason" Main writes to
+## the log — a silent refusal reads as a click that did nothing.
+func _refuse(reason: String) -> Dictionary:
+	print("[DECK] Refused: %s" % reason)
+	return { "played": false, "half_tempo": false, "reason": reason }
+
 func play_card(index: int, target, player_node = null, defer_execution: bool = false) -> Dictionary:
 	if index < 0 or index >= hand.size():
 		print("[DECK] Invalid card index: %d" % index)
@@ -799,20 +805,16 @@ func play_card(index: int, target, player_node = null, defer_execution: bool = f
 	card.snap_uses_at_play = card.consecutive_uses
 
 	if card.is_jailed():
-		print("[DECK] Cannot play jailed card!")
-		return { "played": false, "half_tempo": false }
+		return _refuse("%s is jailed and cannot be played." % card.card_name)
 
 	if card.card_type == Card.CardType.UNPLAYABLE:
-		print("[DECK] Cannot play unplayable card: %s" % card.card_name)
-		return { "played": false, "half_tempo": false }
+		return _refuse("%s is unplayable." % card.card_name)
 
 	if card.card_type == Card.CardType.ENCHANTMENT:
-		print("[DECK] Enchantment cards cannot be played — they provide passive buffs while in hand: %s" % card.card_name)
-		return { "played": false, "half_tempo": false }
+		return _refuse("%s is an Enchantment: it works while it sits in your hand and cannot be played." % card.card_name)
 
 	if card.card_type == Card.CardType.REACTION:
-		print("[DECK] Reaction cards trigger automatically, cannot be played manually: %s" % card.card_name)
-		return { "played": false, "half_tempo": false }
+		return _refuse("%s is a Reaction: it triggers on its own and cannot be played." % card.card_name)
 	
 	var debuff_mgr = null
 	if player_node and player_node.has_method("get_debuff_manager"):
@@ -820,48 +822,38 @@ func play_card(index: int, target, player_node = null, defer_execution: bool = f
 	
 	# Engrave: the card only works from inside an equipped item's card slot.
 	if card.requires_engraving and card.slotted_in_item == null:
-		print("[DECK] %s must be engraved into an item before it can be played" % card.card_name)
-		# Said on screen too (Main logs "reason"): a silent refusal read as a
-		# click that did nothing.
-		return { "played": false, "half_tempo": false,
-			"reason": "%s must be engraved into an equipped item's card slot to be played." % card.card_name }
+		return _refuse("%s must be engraved into an equipped item's card slot to be played." % card.card_name)
 
 	# A world state holding the card (the Bastion's shield still in flight).
 	if card.world_block_reason() != "":
-		print("[DECK] %s cannot be played: %s" % [card.card_name, card.world_block_reason()])
-		return { "played": false, "half_tempo": false }
+		return _refuse("%s cannot be played: %s" % [card.card_name, card.world_block_reason()])
 
 	if debuff_mgr:
 		_bind_claims(debuff_mgr)
 		if debuff_mgr.card_is_locked(card):
-			print("[DECK] Cannot play card - Locked!")
-			return { "played": false, "half_tempo": false }
+			return _refuse("%s is Locked and cannot be played." % card.card_name)
 		
 		if not debuff_mgr.can_play_cards():
-			print("[DECK] Cannot play cards - Stunned or Frozen!")
-			return { "played": false, "half_tempo": false }
+			return _refuse("Cannot play %s — Stunned or Frozen!" % card.card_name)
 		
 		# Disarm blocks every attack (is_attack(): the Attack shape, and any card
 		# tagged attack — an attack-and-spell card like If Pigs Could Fly too,
 		# designer 2026-10-30). A disarmed caster can still hurl a pure spell;
 		# Silence is its counter.
 		if card.is_attack() and not debuff_mgr.can_play_attack_cards():
-			print("[DECK] Cannot play attack cards - Disarmed!")
-			return { "played": false, "half_tempo": false }
+			return _refuse("Cannot play %s — Disarmed (no attacks)!" % card.card_name)
 
 		# Silence blocks the SPELL school in ANY role — offense (Fireball),
 		# defense (Magic Barrier), or support (Lady Luck). What matters is the
 		# casting, not what the spell does.
 		if card.school == Card.CardSchool.SPELL and not debuff_mgr.can_play_spell_cards():
-			print("[DECK] Cannot play spell cards - Silenced!")
-			return { "played": false, "half_tempo": false }
+			return _refuse("Cannot play %s — Silenced (no spells)!" % card.card_name)
 	
 	# Heavy Swing: only playable when the hand holds nothing but OFFENSIVE cards.
 	if card.card_id == "heavy_swing":
 		for hc in hand:
 			if hc != card and not hc.is_offensive():
-				print("[DECK] Heavy Swing needs an all-offensive hand")
-				return { "played": false, "half_tempo": false }
+				return _refuse("Heavy Swing can only be played when every other card in your hand is Offensive (%s is not)." % hc.card_name)
 
 	var play_cost := compute_play_cost(card, index, target, debuff_mgr, true)
 	var mana_cost: int = int(play_cost["mana"])
@@ -882,24 +874,20 @@ func play_card(index: int, target, player_node = null, defer_execution: bool = f
 			demonic_rage_active = true
 			# Check if player has enough health (must survive)
 			if player_stats and player_stats.current_health <= demonic_rage_hp_cost:
-				print("[DECK] Demonic Rage: not enough health to pay %d!" % demonic_rage_hp_cost)
-				return { "played": false, "half_tempo": false }
+				return _refuse("Demonic Rage: not enough health to pay %d for %s." % [demonic_rage_hp_cost, card.card_name])
 
 	if not demonic_rage_active and anor_burn == 0:
 		if player_stats and not player_stats.has_mana(mana_cost):
-			print("[DECK] Not enough mana! Need %d, have %d" % [mana_cost, int(player_stats.current_mana)])
-			return { "played": false, "half_tempo": false }
+			return _refuse("Not enough mana for %s: needs %d, you have %d." % [card.card_name, mana_cost, int(player_stats.current_mana)])
 
 	# Health-cost cards (Mind Mend): paid in HP on top of any mana, and the
 	# play is refused rather than letting the cost kill you.
 	if card.health_cost > 0 and player_stats and player_stats.current_health <= card.health_cost:
-		print("[DECK] Not enough health! %s costs %d health" % [card.card_name, card.health_cost])
-		return { "played": false, "half_tempo": false }
+		return _refuse("Not enough health for %s: it costs %d health." % [card.card_name, card.health_cost])
 	# The Arash life half obeys the same rule: refuse rather than let it kill.
 	if arash_life_cost > 0 and player_stats \
 			and player_stats.current_health <= arash_life_cost + card.health_cost:
-		print("[DECK] Not enough health! %s needs %d life for the Bow of Arash" % [card.card_name, arash_life_cost])
-		return { "played": false, "half_tempo": false }
+		return _refuse("Not enough health for %s: it needs %d life for the Bow of Arash." % [card.card_name, arash_life_cost])
 
 	# Remember what this play actually cost so a voluntary cancel can give it
 	# back exactly (mana normally; health when Demonic Rage footed the bill).

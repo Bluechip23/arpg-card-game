@@ -185,7 +185,7 @@ var battle_log_label: RichTextLabel = null
 var battle_log_panel: PanelContainer = null
 var _battle_log_toggle_btn: Button = null
 var _battle_log_minimized: bool = false
-const BATTLE_LOG_MAX_LINES: int = 50
+const BATTLE_LOG_MAX_LINES: int = 150
 
 const OnSelfRulesScript = preload("res://scripts/progression/on_self_rules.gd")
 const GauntletSkillUIScene = preload("res://scenes/cards/gauntlet_skill_ui.tscn")
@@ -316,6 +316,7 @@ func window_layer() -> CanvasLayer:
 	return _window_layer
 var maintained_icon: MaintainedIconUI = null
 var jailed_icon: JailedIconUI = null
+var soul_mourning_icon: SoulMourningIconUI = null
 var _mana_reserve_tip: ManaReserveTooltip = null
 
 # Shared Draw / Discard / Jail pile contents popup. Built here so the pile
@@ -2647,7 +2648,7 @@ func _setup_battle_log() -> void:
 	# Minimize / expand toggle button
 	_battle_log_toggle_btn = Button.new()
 	_battle_log_toggle_btn.name = "BattleLogToggle"
-	_battle_log_toggle_btn.text = "_ Log"
+	_battle_log_toggle_btn.text = "Log"
 	_battle_log_toggle_btn.custom_minimum_size = Vector2(60, 22)
 	_battle_log_toggle_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_battle_log_toggle_btn.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -2696,7 +2697,10 @@ func _setup_battle_log() -> void:
 	battle_log_label.name = "BattleLogLabel"
 	battle_log_label.bbcode_enabled = true
 	battle_log_label.scroll_following = true
-	battle_log_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# The mouse wheel scrolls the log back over what happened (it stops
+	# following new lines while scrolled up, and resumes at the bottom).
+	battle_log_label.scroll_active = true
+	battle_log_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	battle_log_label.add_theme_font_size_override("normal_font_size", 13)
 	battle_log_label.add_theme_color_override("default_color", Color(0.8, 0.8, 0.85))
 	battle_log_panel.add_child(battle_log_label)
@@ -2704,10 +2708,6 @@ func _setup_battle_log() -> void:
 func _on_battle_log_toggle() -> void:
 	_battle_log_minimized = not _battle_log_minimized
 	battle_log_panel.visible = not _battle_log_minimized
-	if _battle_log_minimized:
-		_battle_log_toggle_btn.text = "+ Log"
-	else:
-		_battle_log_toggle_btn.text = "_ Log"
 
 ## Every battle-log line, for anything that reads the fight without a UI
 ## (the headless sim counts passive triggers from it).
@@ -2719,14 +2719,10 @@ func add_battle_log(msg: String, color: Color = Color(0.8, 0.8, 0.85)) -> void:
 		return
 	var hex := color.to_html(false)
 	battle_log_label.append_text("[color=#%s]%s[/color]\n" % [hex, msg])
-	# Trim old lines
-	if battle_log_label.get_parsed_text().count("\n") > BATTLE_LOG_MAX_LINES:
-		var text := battle_log_label.get_parsed_text()
-		var lines := text.split("\n")
-		if lines.size() > BATTLE_LOG_MAX_LINES:
-			battle_log_label.clear()
-			for i in range(lines.size() - BATTLE_LOG_MAX_LINES, lines.size()):
-				battle_log_label.append_text(lines[i] + "\n")
+	# Trim the oldest lines one paragraph at a time, so the kept lines hold
+	# their colours and a player scrolled back through the log stays put.
+	while battle_log_label.get_paragraph_count() > BATTLE_LOG_MAX_LINES + 1:
+		battle_log_label.remove_paragraph(0)
 
 #endregion
 #region BASIC ATTACK
@@ -3227,6 +3223,13 @@ func _setup_maintained_icon() -> void:
 	jailed_icon.pressed.connect(_pile_popup.toggle.bind("jail"))
 	debuff_bar.pin_front(jailed_icon)
 
+	# Soul Mourning: one badge (xN) in the debuff row while any are carried.
+	soul_mourning_icon = SoulMourningIconUI.new()
+	soul_mourning_icon.name = "SoulMourningIcon"
+	soul_mourning_icon.visible = false
+	debuff_bar.pin_front(soul_mourning_icon)
+	soul_mourning_icon.set_stats(player.get_stats() if player else null)
+
 #endregion
 
 
@@ -3384,13 +3387,15 @@ func _on_hand_card_hovered(card: Card, card_ui: CardUI) -> void:
 		var on_self_sep := HSeparator.new()
 		vbox.add_child(on_self_sep)
 		var on_self_header := Label.new()
-		on_self_header.text = "\u2234 On Self" + (" (vanilla slot)" if card.slotted_in_item.is_vanilla_slot(card) else "")
+		var in_vanilla: bool = card.slotted_in_item.is_vanilla_slot(card)
+		on_self_header.text = "\u2234 On Self" + (": vanilla slot" if in_vanilla else "")
 		on_self_header.add_theme_font_size_override("font_size", 13)
 		on_self_header.add_theme_color_override("font_color", Color(0.9, 0.7, 0.2))
 		vbox.add_child(on_self_header)
-		if riders.is_empty():
+		# A vanilla slot says so in the header and nothing more.
+		if riders.is_empty() and not in_vanilla:
 			var none_lbl := Label.new()
-			none_lbl.text = "No bonus — a vanilla slot holds the card only." if card.slotted_in_item.is_vanilla_slot(card) else "No bonuses"
+			none_lbl.text = "No bonuses"
 			none_lbl.add_theme_font_size_override("font_size", 12)
 			none_lbl.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
 			vbox.add_child(none_lbl)
@@ -4858,6 +4863,7 @@ func _on_solo_player_died() -> void:
 	_solo_fallen = true
 	player.cancel_movement()
 	add_battle_log("You have fallen.", Color(1.0, 0.3, 0.3))
+	_leave_soul_mourning()
 	print("[MAIN] Solo defeat — returning to the start of %s" % get_location_label())
 	_show_fallen_overlay()
 
@@ -4887,6 +4893,8 @@ func _show_fallen_overlay() -> void:
 
 	var sub := Label.new()
 	sub.text = "You come to at the start of %s.\nEverything you carry is still yours." % get_location_label()
+	if not sandbox_mode and not dojo_mode:
+		sub.text += "\n\nSoul Mourning: return to where you fell and press Shift there\nto reclaim your experience, hand size and mana."
 	sub.add_theme_font_size_override("font_size", 20)
 	sub.add_theme_color_override("font_color", Color(0.9, 0.9, 0.9))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -4933,6 +4941,82 @@ func _respawn_at_level_start() -> void:
 	_solo_fallen = false
 	add_battle_log("You rise again at the start of %s." % get_location_label(), Color(0.5, 1.0, 0.6))
 	print("[MAIN] Respawned at %s" % str(grid_manager.world_to_grid(start)))
+
+#endregion
+#region SOUL MOURNING
+## Dying leaves a Soul Mourning on the tile the hero fell (PlayerStats holds
+## the penalty and the list). Its spot carries one of the undead pack's
+## headstones; standing on that tile and pressing Shift reclaims it.
+var _soul_mourning_markers: Dictionary = {}  # Vector2i cell -> Node3D
+
+func _leave_soul_mourning() -> void:
+	if sandbox_mode or dojo_mode:
+		return  # free play: no penalty for falling
+	var stats := player.get_stats() if player else null
+	if stats == null or grid_manager == null:
+		return
+	var cell := grid_manager.world_to_grid(player.position)
+	var entry := stats.add_soul_mourning(current_world_level, current_interior_id, cell, get_location_label())
+	add_battle_log("Soul Mourning: %d XP, 1 hand size and %d%% of your mana stay where you fell." % [
+		int(entry["xp"]), roundi(PlayerStats.SOUL_MOURNING_MANA_SHARE * 100.0)], Color(0.55, 0.75, 1.0))
+	_place_soul_mourning_markers()
+
+func _place_soul_mourning_markers() -> void:
+	## One headstone per tile in this place that holds a Soul Mourning.
+	for c in _soul_mourning_markers:
+		var old = _soul_mourning_markers[c]
+		if is_instance_valid(old):
+			old.queue_free()
+	_soul_mourning_markers.clear()
+	var stats := player.get_stats() if player else null
+	if stats == null or dungeon_manager == null or grid_manager == null:
+		return
+	for sm in stats.soul_mournings:
+		if int(sm.get("world", -1)) != current_world_level or str(sm.get("interior", "")) != current_interior_id:
+			continue
+		var c: Array = sm.get("cell", [])
+		if c.size() != 2:
+			continue
+		var cell := Vector2i(int(c[0]), int(c[1]))
+		if _soul_mourning_markers.has(cell):
+			continue  # more than one on a tile: one headstone, one reclaim
+		_soul_mourning_markers[cell] = _make_soul_mourning_marker(cell)
+
+func _make_soul_mourning_marker(cell: Vector2i) -> Node3D:
+	var root := Node3D.new()
+	root.name = "SoulMourning_%d_%d" % [cell.x, cell.y]
+	var pos := _ground_pos(cell)
+	pos.y = _desired_ground_y(pos)
+	root.position = pos
+	var grave := dungeon_manager._make_prop_sprite("undead_grave", 1.0, 3)
+	if grave:
+		grave.modulate = Color(0.75, 0.88, 1.0)  # a cold, mournful cast
+		root.add_child(grave)
+	var tag := Label3D.new()
+	tag.name = "InteractLabel"
+	tag.text = "Soul Mourning\n[Shift] Reclaim"
+	tag.font_size = 22
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.modulate = Color(0.6, 0.8, 1.0)
+	tag.outline_size = 8
+	tag.position = Vector3(0, 1.6, 0)
+	WorldText.crisp(tag)
+	root.add_child(tag)
+	add_child(root)
+	return root
+
+func _try_reclaim_soul_mourning() -> bool:
+	## Shift while standing on a Soul Mourning's tile reclaims it.
+	var stats := player.get_stats() if player else null
+	if stats == null or stats.get_soul_mourning_count() == 0 or grid_manager == null:
+		return false
+	var cell := grid_manager.world_to_grid(player.position)
+	var got := stats.reclaim_soul_mournings_at(current_world_level, current_interior_id, cell)
+	if int(got["count"]) <= 0:
+		return false
+	add_battle_log("Soul reclaimed: +%d XP, hand size and mana restored." % int(got["xp"]), Color(0.55, 0.85, 1.0))
+	_place_soul_mourning_markers()
+	return true
 
 #endregion
 #region QUEST NPCS: RESCUES, FOLLOWERS
@@ -14769,6 +14853,8 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		# Chest / waypoint / cave / building interaction (Shift key)
 		if event.keycode == KEY_SHIFT:
+			if _try_reclaim_soul_mourning():
+				return
 			if _try_interact_town_portal():
 				return
 			if _try_climb_tree():
@@ -14972,7 +15058,7 @@ func _input(event: InputEvent) -> void:
 				if enemy:
 					play_quiver_card(_pending_quiver_card, _pending_quiver_index, enemy)
 				else:
-					print("[MAIN] Quiver: click on an enemy to fire %s" % _pending_quiver_card.card_name)
+					add_battle_log("Click an enemy to fire %s." % _pending_quiver_card.card_name, Color(1.0, 0.6, 0.3))
 			elif _pending_quiver_target_type == "point":
 				play_quiver_card(_pending_quiver_card, _pending_quiver_index, player)
 			return
@@ -15288,6 +15374,7 @@ func _setup_dungeon() -> void:
 	# Quest NPCs live in the world only while their quest needs them.
 	_place_quest_npcs()
 	_place_field_olorin()
+	_place_soul_mourning_markers()
 
 	# Setup minimap
 	minimap_tab_ui._setup_minimap()
@@ -15836,10 +15923,10 @@ func play_quiver_card(card: Card, index: int, target) -> void:
 		return
 	if debuff_mgr:
 		if not debuff_mgr.can_play_cards():
-			print("[MAIN] Quiver: cannot play cards - Stunned or Frozen!")
+			add_battle_log("Cannot play %s — Stunned or Frozen!" % card.card_name, Color(1.0, 0.4, 0.4))
 			return
 		if not debuff_mgr.can_play_attack_cards():
-			print("[MAIN] Quiver: cannot play attack cards - Disarmed!")
+			add_battle_log("Cannot play %s — Disarmed (no attacks)!" % card.card_name, Color(1.0, 0.4, 0.4))
 			return
 
 	# Check and deduct mana (with Staggered debuff modifier)
@@ -15854,10 +15941,10 @@ func play_quiver_card(card: Card, index: int, target) -> void:
 	var quiver_dr_hp := maxi(1, ceili(mana_cost / 10.0))
 	if quiver_demonic_rage:
 		if stats.current_health <= quiver_dr_hp:
-			print("[MAIN] Quiver: Demonic Rage - not enough health to pay %d!" % quiver_dr_hp)
+			add_battle_log("Demonic Rage: not enough health to pay %d for %s." % [quiver_dr_hp, card.card_name], Color(1.0, 0.4, 0.4))
 			return
 	elif not stats.has_mana(mana_cost):
-		print("[MAIN] Quiver: not enough mana to play %s (need %d)" % [card.card_name, mana_cost])
+		add_battle_log("Not enough mana for %s: needs %d, you have %d." % [card.card_name, mana_cost, int(stats.current_mana)], Color(1.0, 0.4, 0.4))
 		return
 	if mana_cost > 0:
 		if quiver_demonic_rage:
