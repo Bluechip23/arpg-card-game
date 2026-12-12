@@ -143,7 +143,7 @@ func _test_cards() -> void:
 	_check(is_equal_approx(ws.percent_mana_cost, 0.5) and ws.tempo_cost == 8,
 		"Wrath of the Sea costs half your current mana, 8 tempo")
 	var monk = Card.create_by_id("monk_of_the_night")
-	_check(monk.card_type == Card.CardType.POWER and monk.maintain_cost == 50,
+	_check(monk.auto_maintain and monk.maintain_cost == 50,
 		"Monk of the Night maintains at 50")
 	for pair in [["hard_helmet", "on_utility_played"], ["death_vortex", "on_hit_streak_5"],
 			["feed_into_the_pain", "on_damage_taken_low"], ["psionic_flow", "psionic_flow"],

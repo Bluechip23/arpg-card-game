@@ -51,7 +51,7 @@ The purchased packs (catalogued in [`docs/ASSET_PACKS.md`](docs/ASSET_PACKS.md):
 
 ## Card Taxonomy
 
-The designer's card web — Playable (Power / Offensive / Defensive / Utility), Instant, Unplayable, Enchantment; Attack and Spell as the shapes under Offensive; tags, not behaviour, decide — is written down in [`docs/CARD_TAXONOMY.md`](docs/CARD_TAXONOMY.md). Read it before adding a card or anything that says "attack", "spell" or "offensive", and use `Card.is_offensive()` / `Card.is_attack()` rather than the raw `card_type`.
+The designer's card web — Playable (Offensive / Defensive / Utility — there is no Power type; a card that stays in play is a Maintain card of its own type), Instant, Unplayable, Enchantment; Attack and Spell as the shapes under Offensive; tags, not behaviour, decide — is written down in [`docs/CARD_TAXONOMY.md`](docs/CARD_TAXONOMY.md). Read it before adding a card or anything that says "attack", "spell" or "offensive", and use `Card.is_offensive()` / `Card.is_attack()` rather than the raw `card_type`.
 
 ## Narrative Canon
 

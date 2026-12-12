@@ -126,8 +126,8 @@ const LESSONS := [
 		{"title": "Utility", "card": "draw", "paragraphs": [
 			"\"UTILITY does the rest: draw, heal, move, strengthen.\"",
 		]},
-		{"title": "Power", "card": "armored_discipline", "paragraphs": [
-			"\"A POWER stays in play for as long as you hold its mana up. The more you maintain, the less mana you have to spend.\"",
+		{"title": "Maintain", "card": "armored_discipline", "paragraphs": [
+			"\"A MAINTAIN card stays in play for as long as you hold its mana up. The more you maintain, the less mana you have to spend.\"",
 		]},
 		# Reactions and instants are one and the same, and wear the same
 		# frame (designer, 2026-11-08): one beat for both.

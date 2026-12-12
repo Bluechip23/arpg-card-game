@@ -255,7 +255,7 @@ static func _card_worth(h: Dictionary, state: SimState) -> float:
 	for w in ["poison", "potion", "regen", "strengthen", "invisib", "draw", "discard", "armor", "heal"]:
 		if text.find(w) >= 0:
 			v += 2.0
-	if str(h.get("type", "")) in ["POWER", "UTILITY"] and v <= 0.0:
+	if str(h.get("type", "")) == "UTILITY" and v <= 0.0:
 		v += 1.5
 	# Instants fire on their own from the hand and enchantments buff while
 	# held: neither is "unplayable junk" to throw away first.

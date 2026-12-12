@@ -3,7 +3,9 @@ extends Resource
 
 ## Card resource that holds card data
 
-enum CardType { ATTACK, DEFENSE, UTILITY, REACTION, UNPLAYABLE, POWER, ENCHANTMENT }
+## There is no Power type (designer, 2026-12-11): a card that stays in play
+## is a Maintain card of its own type (maintain_cost + auto_maintain).
+enum CardType { ATTACK, DEFENSE, UTILITY, REACTION, UNPLAYABLE, ENCHANTMENT }
 ## Slot-compatibility label: which item slots a card may be enchanted into
 ## (belt→Pocket, ring→Gem, boots→Swift, shield→Buckler, helm→Crown,
 ## gauntlets→Fist, bow/quiver→Arrow, chest→Bulwark, and every weapon type
@@ -614,8 +616,8 @@ var _spell_power_taken: bool = false  # Wizard Hat: this execution took the arme
 @export var has_on_draw: bool = false  # Card triggers an effect when drawn
 @export var on_draw_effect: String = ""  # Description of the on-draw effect
 @export var discard_on_draw: bool = false  # If true, card is discarded immediately after on-draw effect
-@export var maintain_cost: int = 0  # Mana reserved while this card is maintained (Power cards)
-@export var auto_maintain: bool = false  # Non-Power card that is maintained the moment it is played (Barbed Exterior, Forever Armor)
+@export var maintain_cost: int = 0  # Mana reserved while this card is maintained
+@export var auto_maintain: bool = false  # Maintained the moment it is played (Barbed Exterior, Forever Armor)
 @export var erase_tempo: int = 0  # If > 0, card is deleted from deck after this many tempo (Erase keyword)
 @export var erase_tempo_remaining: int = 0  # Tracks remaining tempo before erase triggers
 var rt_chosen_debuff: String = ""  # Release Tension: which enemy debuff the player chose to drain
@@ -1377,7 +1379,6 @@ static func get_keyword_definitions() -> Dictionary:
 		"attack": "Deals damage.",
 		"defense": "Gives armor or blocks.",
 		"utility": "Draw, heal, move, buff and other support.",
-		"power": "Stays in play while you pay its Maintain cost.",
 		"reaction": "Plays itself from your hand when its condition is met. Costs 0 mana; no tempo unless shown.",
 		"unplayable": "Can't be played. Takes a hand slot.",
 		"enchantment": "Can't be played. Gives its bonus while in your hand. Discarded after 2 cycles.",
@@ -1478,8 +1479,6 @@ func get_matching_keywords() -> Array:
 	var search_text := description.to_lower()
 
 	# Also check card type name and properties
-	if card_type == CardType.POWER:
-		_add_keyword_match(found_keys, matches, all_keywords, "power")
 	if card_type == CardType.REACTION:
 		_add_keyword_match(found_keys, matches, all_keywords, "reaction")
 	if maintain_cost > 0:
@@ -2635,7 +2634,7 @@ func _execute_card(target, player_stats: PlayerStats = null, deck_manager = null
 			pass  # Crushing the brood (the 50 mana) IS the effect — erase_on_play removes it
 		"reckless_strike":
 			_execute_reckless_strike(target, is_empowered, player_stats, damage_reduction_pct, self_damage_percent, buff_mgr)
-		# === Power Cards (Maintain) ===
+		# === Maintain Cards ===
 		"halo":
 			_execute_halo(player_stats, buff_mgr)
 		"armored_discipline":
@@ -4063,9 +4062,9 @@ func _execute_thrown_stone(target, player_stats: PlayerStats, buff_mgr: BuffMana
 		print("[CARD] Thrown Stone dealt %d damage!" % total_damage)
 
 #endregion
-#region POWER CARDS (Maintain keyword)
+#region MAINTAIN CARDS
 # ============================================
-# POWER CARDS (Maintain keyword)
+# MAINTAIN CARDS
 # ============================================
 
 func _execute_halo(player_stats: PlayerStats, buff_mgr: BuffManager = null) -> void:
@@ -4144,7 +4143,7 @@ func _execute_cultish_wounds(player_stats: PlayerStats, buff_mgr: BuffManager = 
 		print("[CARD] Cultish Wounds activated! Took 1 HP damage (ignoring armor). Reserving %dM. Repeats every cycle." % maintain_cost)
 
 # ============================================
-# FOUNTAIN OF LIFE (Power card with Maintain)
+# FOUNTAIN OF LIFE (Maintain card)
 #endregion
 #region fountain_of_life
 # ============================================

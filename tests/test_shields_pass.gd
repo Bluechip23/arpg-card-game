@@ -321,10 +321,10 @@ func _test_granted_cards() -> void:
 	var song = Card.create_by_id("song_of_a_swords_sing")
 	_check(song != null and song.card_type == Card.CardType.UTILITY, "Song of a Swords Sing is a utility")
 	var curse = Card.create_by_id("curse_of_the_living")
-	_check(curse.card_type == Card.CardType.POWER and curse.maintain_cost == 65,
+	_check(curse.auto_maintain and curse.maintain_cost == 65,
 		"Curse of the Living maintains at 65")
 	var rr = Card.create_by_id("reverberate_regrowth")
-	_check(rr.card_type == Card.CardType.POWER and rr.maintain_cost == 55,
+	_check(rr.auto_maintain and rr.maintain_cost == 55,
 		"Reverberate Regrowth maintains at 55")
 	var mage = Card.create_by_id("mage_shield")
 	_check(mage.card_type == Card.CardType.REACTION and mage.reaction_trigger == "on_damage_taken"

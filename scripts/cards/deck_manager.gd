@@ -29,7 +29,7 @@ var draw_pile: Array[Card] = []
 var hand: Array[Card] = []
 var discard_pile: Array[Card] = []
 var jail_pile: Array[Card] = []
-var maintained_cards: Array[Card] = []  # Active Power cards reserving mana
+var maintained_cards: Array[Card] = []  # Active Maintain cards reserving mana
 
 var player_stats = null  # PlayerStats - untyped to avoid circular dependency
 var inventory = null  # Inventory - untyped to avoid circular dependency
@@ -1018,9 +1018,8 @@ func play_card(index: int, target, player_node = null, defer_execution: bool = f
 		if inventory:
 			inventory.on_card_played(card)
 
-	# Power cards with maintain (and the few utility cards that maintain on
-	# play) go to the maintained pile instead of discard
-	if card.maintain_cost > 0 and (card.card_type == Card.CardType.POWER or card.auto_maintain):
+	# Maintain cards go to the maintained pile instead of discard
+	if card.maintain_cost > 0 and card.auto_maintain:
 		maintained_cards.append(card)
 		if player_stats:
 			player_stats.reserve_mana(card.maintain_cost)
@@ -1643,7 +1642,7 @@ func get_maintained_cards() -> Array[Card]:
 	return maintained_cards
 
 func process_maintained_cards() -> Dictionary:
-	## Called each tempo cycle. Processes ongoing effects from maintained Power cards.
+	## Called each tempo cycle. Processes ongoing effects from maintained cards.
 	## Returns a summary of effects applied.
 	var result = {"heals": 0, "total_heal": 0, "fountain_self_damage": 0, "fountain_draws": 0, "self_damage": 0}
 	for card in maintained_cards:

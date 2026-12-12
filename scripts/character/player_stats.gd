@@ -120,7 +120,7 @@ var current_health: int = 10
 var max_mana: int = 50
 var current_mana: float = 50.0
 var base_mana_regen: float = 10.0
-var maintained_mana: int = 0  # Mana reserved by maintained Power cards
+var maintained_mana: int = 0  # Mana reserved by maintained cards
 
 #endregion
 #region DERIVED STATS
@@ -2511,7 +2511,7 @@ func get_available_max_mana() -> int:
 	return max(0, max_mana - maintained_mana - get_soul_mourning_mana_lock()) + current_temp_mana
 
 func reserve_mana(amount: int) -> void:
-	## Reserve mana for a maintained Power card
+	## Reserve mana for a maintained card
 	maintained_mana += amount
 	# Cap current mana to new available max
 	current_mana = min(current_mana, get_available_max_mana())

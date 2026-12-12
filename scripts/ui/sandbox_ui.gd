@@ -66,7 +66,7 @@ const CARD_TYPE_ORDER := ["Spell", "Offensive", "Attack", "Defensive", "Utility"
 static func card_category(c: Card) -> String:
 	if c.card_type == Card.CardType.REACTION:
 		return "Instant"
-	if c.card_type == Card.CardType.POWER or c.maintain_cost > 0 or c.auto_maintain:
+	if c.maintain_cost > 0 or c.auto_maintain:
 		return "Maintain"
 	if c.card_type == Card.CardType.DEFENSE or c.has_keyword("defense"):
 		return "Defensive"

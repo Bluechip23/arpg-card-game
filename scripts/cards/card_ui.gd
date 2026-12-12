@@ -649,9 +649,6 @@ func setup(card: Card, index: int, debuff_mgr: DebuffManager = null, dex_proc_ac
 			Card.CardType.UNPLAYABLE:
 				type_label.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
 				_type_color = Color(0.4, 0.4, 0.44)
-			Card.CardType.POWER:
-				type_label.add_theme_color_override("font_color", Color(0.8, 0.5, 1.0))
-				_type_color = Color(0.5, 0.3, 0.68)
 			Card.CardType.ENCHANTMENT:
 				type_label.add_theme_color_override("font_color", Color(0.2, 0.9, 0.8))
 				_type_color = Color(0.18, 0.58, 0.55)

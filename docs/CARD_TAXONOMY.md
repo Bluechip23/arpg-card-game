@@ -7,7 +7,6 @@ before adding a card, a rider, or a passive that says "attack", "spell",
 ```
 Card
 ├── Playable
-│   ├── Power
 │   ├── Offensive ──┬── Attack ──┐
 │   │               └── Spell ───┤
 │   ├── Defensive ───── Spell ───┤── Ranged / Melee ── Ally · Self · AOE · Point Click
@@ -32,7 +31,7 @@ unless it carries the rider.
 | **Spell** | The Spell shape — under Offensive (Fireball), Defensive (none yet) or Utility (Lady Luck). Silence stops it in every role. | `school == CardSchool.SPELL` ⇔ tagged `spell` |
 | **Defensive** | The Defense type, or the `defense` tag on an instant / utility (Vengeful Shield). | `card_type == DEFENSE or has_keyword("defense")` |
 | **Utility** | The Utility type, or the `utility` tag on an instant (Healthy Bliss). | `card_type == UTILITY or has_keyword("utility")` |
-| **Power** | Standing effects (Halo, Fountain of Health). Never offensive unless tagged. | `card_type == POWER` |
+| **Maintain** | Not a type (designer, 2026-12-11: there is no Power type). A card of any type that stays in play while its Maintain mana is held (Halo, Fountain of Health are Utility). Never offensive unless tagged. | `maintain_cost > 0 and auto_maintain` |
 | **Instant** | Fires from the hand on its trigger; never played by hand. May carry the riders above. | `card_type == REACTION` + `reaction_trigger` |
 | **Ranged / Melee** | The reach of the Attack or Spell. A Conditional card is melee until a bow is held (ranged 5, +1 tempo). | `is_ranged`, `range_modifier`, `conditional` tag |
 | **Ally · Self · AOE · Point Click** | Who or where it lands. | `target_types`, `is_aoe` / `aoe_shape` |

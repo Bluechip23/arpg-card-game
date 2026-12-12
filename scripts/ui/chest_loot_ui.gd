@@ -292,8 +292,6 @@ func _build_chest_card_display(card: Card) -> VBoxContainer:
 			type_lbl.add_theme_color_override("font_color", Color(0.3, 0.5, 1))
 		Card.CardType.UTILITY:
 			type_lbl.add_theme_color_override("font_color", Color(0.3, 1, 0.3))
-		Card.CardType.POWER:
-			type_lbl.add_theme_color_override("font_color", Color(0.8, 0.5, 1.0))
 		Card.CardType.ENCHANTMENT:
 			type_lbl.add_theme_color_override("font_color", Color(0.2, 0.9, 0.8))
 	type_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

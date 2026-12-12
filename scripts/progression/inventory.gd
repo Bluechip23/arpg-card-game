@@ -980,7 +980,7 @@ func _remove_card_from_all_zones(card: Card) -> bool:
 	deck_manager.draw_pile.erase(card)
 	deck_manager.discard_pile.erase(card)
 	deck_manager.jail_pile.erase(card)
-	# Maintained Power cards reserve mana — release it when pulled out.
+	# Maintained cards reserve mana — release it when pulled out.
 	var m_idx = deck_manager.maintained_cards.find(card)
 	if m_idx >= 0:
 		deck_manager.maintained_cards.remove_at(m_idx)

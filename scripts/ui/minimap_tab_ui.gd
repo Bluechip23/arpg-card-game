@@ -597,7 +597,7 @@ func _refresh_card_inventory() -> void:
 
 		# Card type
 		var type_lbl = Label.new()
-		var type_names = ["ATK", "DEF", "UTIL", "REACT", "UNPLAY", "POWER", "ENCH"]
+		var type_names = ["ATK", "DEF", "UTIL", "REACT", "UNPLAY", "ENCH"]
 		var type_idx = card.card_type as int
 		type_lbl.text = type_names[type_idx] if type_idx < type_names.size() else "???"
 		type_lbl.custom_minimum_size = Vector2(50, 0)
