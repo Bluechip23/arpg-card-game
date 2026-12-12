@@ -51,8 +51,8 @@ const ATTACK_SLOW := 2.3
 ## is equally slower (see kind_fps).
 const DRAWN_ATTACK_SLOW := ATTACK_SLOW / 1.4
 const CP_FPS := {"Idle": 5.0, "Walk": 8.0, "Run": 10.0, "Draw": 8.0, "Attack": 12.0 / ATTACK_SLOW,
-		"Attack2": 12.0 / ATTACK_SLOW, "Throw": 12.0 / ATTACK_SLOW, "Kick": 12.0 / ATTACK_SLOW, "Cast": 12.0 / ATTACK_SLOW, "Track": 12.0 / ATTACK_SLOW, "Sunken": 12.0 / ATTACK_SLOW, "Bounce": 12.0 / ATTACK_SLOW, "Writhe": 12.0 / ATTACK_SLOW, "Charge": 12.0 / ATTACK_SLOW, "Dive": 12.0 / ATTACK_SLOW, "Hurt": 12.0, "Death": 10.0, "Heal": 7.0}
-const CP_ONESHOT := ["Attack", "Attack2", "Throw", "Kick", "Cast", "Track", "Sunken", "Bounce", "Writhe", "Charge", "Dive", "Hurt", "Death", "Heal"]
+		"Attack2": 12.0 / ATTACK_SLOW, "Throw": 12.0 / ATTACK_SLOW, "Kick": 12.0 / ATTACK_SLOW, "Cast": 12.0 / ATTACK_SLOW, "Track": 12.0 / ATTACK_SLOW, "Sunken": 12.0 / ATTACK_SLOW, "Bounce": 12.0 / ATTACK_SLOW, "Writhe": 12.0 / ATTACK_SLOW, "Charge": 12.0 / ATTACK_SLOW, "Dive": 12.0 / ATTACK_SLOW, "Hurt": 12.0, "Death": 10.0, "Heal": 7.0, "Armor": 8.0}
+const CP_ONESHOT := ["Attack", "Attack2", "Throw", "Kick", "Cast", "Track", "Sunken", "Bounce", "Writhe", "Charge", "Dive", "Hurt", "Death", "Heal", "Armor"]
 ## The swings: an attack's sheets (Throw: the Grave Titan's boulder roll;
 ## Kick: the Armored Troll's kick; Cast: the Snow Wraith's Ice Blast; Track
 ## and Sunken: the Sabertooth's stalking crouch and its Sunken Bite — each
@@ -66,7 +66,7 @@ const STILL_SHEETS := ["Track", "Bounce", "Writhe", "Charge", "Dive"]   # Bounce
 ## shot until the shot). A hit does not break them.
 const CP_HOLD := ["Draw"]
 ## Every sheet an animation may come as (Craftpix packs and our own).
-const CP_ANIMS := ["Idle", "Walk", "Run", "Draw", "Attack", "Attack2", "Throw", "Kick", "Cast", "Track", "Sunken", "Bounce", "Writhe", "Charge", "Dive", "Hurt", "Death", "Heal"]
+const CP_ANIMS := ["Idle", "Walk", "Run", "Draw", "Attack", "Attack2", "Throw", "Kick", "Cast", "Track", "Sunken", "Bounce", "Writhe", "Charge", "Dive", "Hurt", "Death", "Heal", "Armor"]
 
 # NPC sheets run S,W,N,E top to bottom (battle uses CharacterAnimator order S,N,E,W).
 const NPC_ROW := [0, 2, 1, 3]  # NPC packs run S,E,N,W
@@ -825,6 +825,18 @@ func play_death() -> float:
 	_walking = false
 	_cp_play("Death", true)
 	return float(_cp_frame_count("Death")) / CP_FPS["Death"]
+
+
+## The Battle Turtle gives itself armor (SummonedSkeleton.play_armor_up):
+## its armor board (Armor.png — crouch, dig the brick out, toss it, it lands
+## on the shell) plays once, 1 s at 8 fps, then hands back to Idle / Walk.
+## A hit (play_hit) and a step (set_walking) don't cut it short. False when
+## this figure has no Armor sheet.
+func play_armor() -> bool:
+	if not _cp_mode or _cp_dead or not _cp_sheets.has("Armor"):
+		return false
+	_cp_play("Armor", true)
+	return true
 
 
 func set_walking(on: bool) -> void:
