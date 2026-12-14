@@ -6,7 +6,7 @@
 script = ExtResource("1_k733r")
 card_id = "bloodlust"
 card_name = "Bloodlust"
-description = "Apply 3 Vulnerable to self. Gain 3 mana. Gain 3 Strengthen for 20 tempo."
+description = "Apply 3 Vulnerable to self. Gain 30 mana. Gain 3 Strengthen for 20 tempo."
 card_type = 2
 card_type_name = "Utility"
 mana_cost = 0

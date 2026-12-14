@@ -6,7 +6,7 @@
 script = ExtResource("1_pgmri")
 card_id = "gain_mana"
 card_name = "Energy"
-description = "Gain 2 mana"
+description = "Gain 20 mana"
 card_type = 2
 card_type_name = "Utility"
 mana_cost = 0
