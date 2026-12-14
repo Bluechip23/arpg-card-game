@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 card_id = "generator"
 card_name = "Generator"
-description = "Deal 14 damage. Costs 1 less tempo for every 5 Shock on the target."
+description = "Deal 14 damage. Costs 1 less tempo for every 2 Shock on the target."
 card_type_name = "Spell"
 mana_cost = 30
 damage = 14

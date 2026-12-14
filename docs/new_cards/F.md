@@ -29,9 +29,9 @@ tempo into the card's own tempo.
 ---
 
 - **Generator** (`generator`) — Rare · 30 mana, 8 tempo (resolves tick 1) · Ranged 3 · targets enemy · slots: none · Spell
-  - Text: Deal 14 damage. Costs 1 less tempo for every 5 Shock on the target.
-  - Code: one spell hit through `Card._execute_slash` (14, lightning). As the card is played on an enemy, `NewCardsF.tempo_cut` takes `floor(Shock / 5)` off the tempo (never below 0; the log says how much). It applies no Shock itself and spends none.
-  - Mismatch / open question: the cut depends on the enemy aimed at: unselected, the face shows 8; selected, it shows the cost for the enemy under the cursor (see Overload). · At 40 Shock it is free of tempo. · The Shock is read as the card is played, not as it lands (the same moment at tick 1).
+  - Text: Deal 14 damage. Costs 1 less tempo for every 2 Shock on the target.
+  - Code: one spell hit through `Card._execute_slash` (14, lightning). As the card is played on an enemy, `NewCardsF.tempo_cut` takes `floor(Shock / 2)` off the tempo (designer, 2026-12-14; it was per 5) (never below 0; the log says how much). It applies no Shock itself and spends none.
+  - Mismatch / open question: the cut depends on the enemy aimed at: unselected, the face shows 8; selected, it shows the cost for the enemy under the cursor (see Overload). · At 16 Shock it is free of tempo. · The Shock is read as the card is played, not as it lands (the same moment at tick 1).
 
 - **Energizer** (`energizer`) — Rare · 50 mana, 5 tempo (resolves tick 3) · Ranged 5 · targets enemy · slots: none · Spell
   - Text: Deal 2 damage twice, applying 5 Shock with each hit. Costs 1 less mana for each Shock on the target.
