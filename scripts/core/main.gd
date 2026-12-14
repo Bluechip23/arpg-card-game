@@ -13985,12 +13985,12 @@ func _apply_card_world_effects_inner(card: Card, target) -> void:
 			print("[MAIN] Cryonics: iced player %d for 15 tempo" % ice_idx)
 
 		"friendship":
-			var fr_a = target if (target is Player and is_instance_valid(target)) else player
+			# The two allies the player chose (the clicked one and the one
+			# picked); the caster is one only when chosen (designer, 2026-12-14).
+			var fr_a = target if (target is Player and is_instance_valid(target)) else null
 			var fr_b = card.picked_ally
 			card.picked_ally = null
-			if fr_b == null and is_multiplayer and _p1_player and _p2_player:
-				fr_b = _p2_player if fr_a == _p1_player else _p1_player
-			if fr_b != null and is_instance_valid(fr_b) and fr_b != fr_a:
+			if fr_a != null and fr_b != null and is_instance_valid(fr_b) and fr_b != fr_a:
 				_link_friendship(fr_a, fr_b)
 				add_battle_log("Friendship! Heals are shared and damage is split.", Color(1.0, 0.8, 0.5))
 			else:
@@ -14694,6 +14694,11 @@ func _input(event: InputEvent) -> void:
 						add_battle_log("Out of melee range! %s is too far for Cauterize Wound." % tgt.name, Color(1.0, 0.4, 0.4))
 					elif tgt != player and card.is_ranged and not _is_target_in_card_range(card, tgt):
 						add_battle_log("Out of range! %s is too far (max range: %d)" % [tgt.name, card.get_effective_range()], Color(1.0, 0.4, 0.4))
+					elif card.card_id == "friendship" and tgt_player == null:
+						# You are not one of the pair by default (designer,
+						# 2026-12-14): the first is the ally you click — click
+						# yourself to be one — not whoever stands on empty ground.
+						add_battle_log("Friendship: click the first ally (or yourself), then choose the second.", Color(1.0, 0.6, 0.4))
 					elif card.card_id == "friendship":
 						# The clicked ally (range 5) is the first; pick the second
 						# from every other ally within range 10 — yourself included.

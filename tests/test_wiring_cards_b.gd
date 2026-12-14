@@ -858,6 +858,18 @@ func _t_friendship() -> void:
 	_check(p0 - stats.current_health == 5 and a0 - ast.current_health == 5, "damage is split (%d / %d)" % [p0 - stats.current_health, a0 - ast.current_health])
 	tm.add_tempo(5)
 	_check(stats.friendship_partner == null, "the bond lasts 5 tempo")
+	_check(not c.description.contains("you may be one") and not c.description.contains("you must be one"), "the text no longer puts you in the pair")
+	# Two allies, neither of them you.
+	var ally2 = main._dojo_allies[1] if main._dojo_allies.size() > 1 else null
+	_check(ally2 != null, "(the dojo has a second ally)")
+	if ally2 != null:
+		ally2.position = main._ground_pos(_player_cell() + Vector2i(2, 2))
+		var c2 := Card.create_by_id("friendship")
+		c2.picked_ally = ally2
+		_play(c2, ally)
+		_check(ast.friendship_partner == ally2.get_stats() and stats.friendship_partner == null,
+			"two other allies can be linked, you left out")
+		tm.add_tempo(5)
 	ast.current_health = ast.max_health
 
 func _t_from_the_ashes() -> void:
