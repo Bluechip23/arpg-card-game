@@ -20,6 +20,7 @@ extends Node
 signal tempo_changed(current: int, threshold: int)
 signal tempo_threshold_reached(times: int)  # Fires every 5 global tempo (for buff/draw/mana cycles)
 signal tempo_advanced(global_total: int, amount: int)  # Fires on every tempo addition
+signal tempo_step_began()  # A tempo step starts: before its cards resolve (DeckManager's Erase clock reads it)
 
 # Tick system signals
 signal card_resolved(card: Card)  # Fired when a card's resolve_tick is reached
@@ -205,6 +206,7 @@ func _recompute_pending() -> void:
 var resolving_in_tick: bool = false
 
 func _process_one_tick() -> void:
+	tempo_step_began.emit()
 	# Advance global state by 1
 	resolving_in_tick = true
 	global_tempo += 1
@@ -354,6 +356,7 @@ func add_tempo(amount: int) -> void:
 	if amount <= 0:
 		return
 
+	tempo_step_began.emit()
 	global_tempo += amount
 	current_tempo += amount
 	print("[TEMPO] +%d tempo (instant) → %d in cycle | %d global" % [amount, current_tempo, global_tempo])

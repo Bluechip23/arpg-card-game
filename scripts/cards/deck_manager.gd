@@ -1265,6 +1265,20 @@ func jail_burden_card(index: int) -> bool:
 ## erase_waits_for_glut hold their Erase fuse until it is false.
 var glut_active: Callable = Callable()
 
+## The hand as this tempo step began (instance ids; TempoManager's
+## tempo_step_began -> begin_tempo_step). A card not in it arrived during the
+## step (conjured as a card resolved: a Fire Punch copy, an Ember) and its
+## fuse starts on the next step: "Erase 1" is a tempo in your hand, not gone
+## the moment it lands. Outside a step (a direct call) every card ticks.
+var _erase_hand_seen: Dictionary = {}
+var _erase_step_open: bool = false
+
+func begin_tempo_step() -> void:
+	_erase_hand_seen.clear()
+	for c in hand:
+		_erase_hand_seen[c.get_instance_id()] = true
+	_erase_step_open = true
+
 func _process_erase_timers(amount: int = 1) -> void:
 	## Tick down erase_tempo_remaining on cards with erase_tempo > 0, by the
 	## tempo that passed: "Erase 5" erases in 5 tempo, exactly (designer,
@@ -1290,6 +1304,9 @@ func _process_erase_timers(amount: int = 1) -> void:
 			var card = pile[i]
 			if card.erase_tempo <= 0 or not (in_hand or card.is_negative_card()):
 				continue
+			if in_hand and _erase_step_open and not _erase_hand_seen.has(card.get_instance_id()):
+				continue  # it arrived during this step: its fuse starts on the next
+
 			# Endured Tolerance's fuse waits for the Glut to end.
 			if card.erase_waits_for_glut and glut_active.is_valid() and glut_active.call():
 				continue
@@ -1307,6 +1324,7 @@ func _process_erase_timers(amount: int = 1) -> void:
 			note_erased(card)
 			changed = true
 			print("[DECK] Erased '%s' from %s (Erase: %d tempo expired)" % [card.card_name, pile_info["name"], card.erase_tempo])
+	_erase_step_open = false
 	# Also runs the claims sweep: a hex riding an erased card left the game.
 	if changed:
 		hand_updated.emit()

@@ -715,20 +715,24 @@ func _t_fire_punch() -> void:
 	var want: int = stats.get_effective_physical_damage(0)
 	var spots0: int = main._fire_spots.size()
 	var c := Card.create_by_id("fire_punch")
+	_check(not c.description.contains("fire behind"), "Fire Punch leaves no path of fire (designer, 2026-12-14)")
 	var r := _play(c, en)
 	_check(_costs(r, 5, 1), "Fire Punch costs 5 mana / 1 tempo (%s)" % _cost_str(r))
 	_check(_lost(en) == want, "Fire Punch: 0 base + STR scaling (%d, want %d)" % [_lost(en), want])
-	var ecell: Vector2i = main.grid_manager.world_to_grid(en.position)
-	var cells: Array = []
-	for i in range(spots0, main._fire_spots.size()):
-		cells.append(main._fire_spots[i]["cell"])
-	_check(cells.has(ecell + Vector2i(1, 0)) and cells.has(ecell + Vector2i(2, 0)), "a path of fire behind the target (%s)" % str(cells))
-	var copies: Array = dm.hand.filter(func(h): return h.card_id == "fire_punch")
-	_check(copies.size() == 1 and copies[0].erase_tempo == 5, "a copy with Erase 5 lands in hand")
-	if copies.size() == 1:
+	_check(main._fire_spots.size() == spots0, "no fire is laid on the ground")
+	# Each copy puts a copy of itself in the hand, its Erase one lower: 5, 4, 3, 2, 1.
+	for want_erase in [5, 4, 3, 2, 1]:
+		var copies: Array = dm.hand.filter(func(h): return h.card_id == "fire_punch")
+		_check(copies.size() == 1 and copies[0].erase_tempo == want_erase, "a copy with Erase %d lands in hand" % want_erase)
+		if copies.size() != 1:
+			return
+		var nxt: int = want_erase - 1
+		_check(copies[0].description.contains("Put a copy with Erase %d in your hand" % nxt) if nxt > 0 \
+			else not copies[0].description.contains("Put a copy"), "its text names the copy it makes (Erase %d)" % nxt)
 		_drain()
+		en.current_health = en.max_health
 		_play(copies[0], en)
-		_check(dm.hand.filter(func(h): return h.card_id == "fire_punch").is_empty(), "the copy does not copy itself")
+	_check(dm.hand.filter(func(h): return h.card_id == "fire_punch").is_empty(), "the Erase 1 copy makes none")
 
 func _t_fireball() -> void:
 	print("-- Fireball --")

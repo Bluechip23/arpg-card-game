@@ -3955,6 +3955,10 @@ func select_character(character: CharacterData) -> void:
 	deck_manager.on_draw_triggered.connect(_on_card_on_draw_triggered)
 	deck_manager.card_erased.connect(_on_card_erased)
 	deck_manager.erase_counted.connect(_on_erase_counted.bind(deck_manager))
+	tempo_manager.tempo_step_began.connect(func():
+		for sdm in [deck_manager, _p2_deck_manager]:
+			if sdm != null and is_instance_valid(sdm):
+				sdm.begin_tempo_step())  # a card conjured mid-step starts its Erase on the next
 	# Ring procs pop a ring icon over the owner's head (like the heal heart).
 	if player.get_inventory():
 		player.get_inventory().ring_triggered.connect(_on_ring_triggered_visual.bind(player))
@@ -13208,31 +13212,12 @@ func _apply_card_world_effects_inner(card: Card, target) -> void:
 					fp_dmg = Card.crit_multiply(fp_dmg, fp_stats, target)
 				target.take_damage(fp_dmg, true, DamageTypes.Type.FIRE)
 				add_battle_log("Fire Punch: %d damage" % fp_dmg, Color(1.0, 0.5, 0.2))
-				# Fire path behind the target: 2 tiles along the strike direction,
-				# reusing the Trail Blazers fire-spot system (INT/5 per spot).
-				var fp_dir: Vector3 = (target.position - player.position)
-				fp_dir.y = 0.0
-				if fp_dir.length() > 0.01:
-					fp_dir = fp_dir.normalized()
-					var fp_int: int = maxi(1, floori((fp_stats.intelligence if fp_stats else 0) / 5.0))
-					for step in [1, 2]:
-						var fp_cell := grid_manager.world_to_grid(target.position + fp_dir * float(step) * grid_manager.grid_size)
-						var fp_taken := false
-						for spot in _fire_spots:
-							if spot["cell"] == fp_cell:
-								fp_taken = true
-								break
-						if not fp_taken:
-							var fp_node := _make_fire_spot_visual(grid_manager.grid_to_world(fp_cell))
-							add_child(fp_node)
-							_fire_spots.append({"cell": fp_cell, "tempo": 3, "damage": fp_int, "node": fp_node})
-				# Conjure the Erase-5 copy — the copy never copies itself.
-				if not card.has_meta("fire_punch_copy"):
-					var fp_copy := Card.create_by_id("fire_punch")
-					fp_copy.erase_tempo = 5
-					fp_copy.erase_tempo_remaining = 5  # start the Erase 5 fuse full
-					fp_copy.set_meta("fire_punch_copy", true)
-					deck_manager.add_card_to_hand(fp_copy)
+				# The copy (designer, 2026-12-14): every Fire Punch puts a copy
+				# of itself in the hand, its Erase one lower than the last — 5,
+				# 4, 3, 2, 1 — and the Erase 1 copy makes none.
+				var fp_next: int = NewCardsH.fire_punch_next_erase(card)
+				if fp_next > 0:
+					deck_manager.add_card_to_hand(NewCardsH.fire_punch_copy(fp_next))
 
 		"berserkers_tithe", "fan_of_knives", "spine_release":
 			NewCardsD.world_effects(self, card, target)  # sheet batch D
