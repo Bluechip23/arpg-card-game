@@ -51,8 +51,8 @@ const ATTACK_SLOW := 2.3
 ## is equally slower (see kind_fps).
 const DRAWN_ATTACK_SLOW := ATTACK_SLOW / 1.4
 const CP_FPS := {"Idle": 5.0, "Walk": 8.0, "Run": 10.0, "Draw": 8.0, "Attack": 12.0 / ATTACK_SLOW,
-		"Attack2": 12.0 / ATTACK_SLOW, "Throw": 12.0 / ATTACK_SLOW, "Kick": 12.0 / ATTACK_SLOW, "Cast": 12.0 / ATTACK_SLOW, "Track": 12.0 / ATTACK_SLOW, "Sunken": 12.0 / ATTACK_SLOW, "Bounce": 12.0 / ATTACK_SLOW, "Writhe": 12.0 / ATTACK_SLOW, "Charge": 12.0 / ATTACK_SLOW, "Dive": 12.0 / ATTACK_SLOW, "Hurt": 12.0, "Death": 10.0, "Heal": 7.0}
-const CP_ONESHOT := ["Attack", "Attack2", "Throw", "Kick", "Cast", "Track", "Sunken", "Bounce", "Writhe", "Charge", "Dive", "Hurt", "Death", "Heal"]
+		"Attack2": 12.0 / ATTACK_SLOW, "Throw": 12.0 / ATTACK_SLOW, "Kick": 12.0 / ATTACK_SLOW, "Cast": 12.0 / ATTACK_SLOW, "Track": 12.0 / ATTACK_SLOW, "Sunken": 12.0 / ATTACK_SLOW, "Bounce": 12.0 / ATTACK_SLOW, "Writhe": 12.0 / ATTACK_SLOW, "Charge": 12.0 / ATTACK_SLOW, "Dive": 12.0 / ATTACK_SLOW, "Hurt": 12.0, "Death": 10.0, "Heal": 7.0, "Armor": 8.0}
+const CP_ONESHOT := ["Attack", "Attack2", "Throw", "Kick", "Cast", "Track", "Sunken", "Bounce", "Writhe", "Charge", "Dive", "Hurt", "Death", "Heal", "Armor"]
 ## The swings: an attack's sheets (Throw: the Grave Titan's boulder roll;
 ## Kick: the Armored Troll's kick; Cast: the Snow Wraith's Ice Blast; Track
 ## and Sunken: the Sabertooth's stalking crouch and its Sunken Bite — each
@@ -66,7 +66,7 @@ const STILL_SHEETS := ["Track", "Bounce", "Writhe", "Charge", "Dive"]   # Bounce
 ## shot until the shot). A hit does not break them.
 const CP_HOLD := ["Draw"]
 ## Every sheet an animation may come as (Craftpix packs and our own).
-const CP_ANIMS := ["Idle", "Walk", "Run", "Draw", "Attack", "Attack2", "Throw", "Kick", "Cast", "Track", "Sunken", "Bounce", "Writhe", "Charge", "Dive", "Hurt", "Death", "Heal"]
+const CP_ANIMS := ["Idle", "Walk", "Run", "Draw", "Attack", "Attack2", "Throw", "Kick", "Cast", "Track", "Sunken", "Bounce", "Writhe", "Charge", "Dive", "Hurt", "Death", "Heal", "Armor"]
 
 # NPC sheets run S,W,N,E top to bottom (battle uses CharacterAnimator order S,N,E,W).
 const NPC_ROW := [0, 2, 1, 3]  # NPC packs run S,E,N,W
@@ -827,6 +827,18 @@ func play_death() -> float:
 	return float(_cp_frame_count("Death")) / CP_FPS["Death"]
 
 
+## The Battle Turtle gives itself armor (SummonedSkeleton.play_armor_up):
+## its armor board (Armor.png — crouch, dig the brick out, toss it, it lands
+## on the shell) plays once, 1 s at 8 fps, then hands back to Idle / Walk.
+## A hit (play_hit) and a step (set_walking) don't cut it short. False when
+## this figure has no Armor sheet.
+func play_armor() -> bool:
+	if not _cp_mode or _cp_dead or not _cp_sheets.has("Armor"):
+		return false
+	_cp_play("Armor", true)
+	return true
+
+
 func set_walking(on: bool) -> void:
 	if _walking == on:
 		return
@@ -1391,8 +1403,32 @@ func _lit_tint() -> Color:
 	var c := _tint
 	if _highlighted:
 		c = Color(_tint.r * 1.45, _tint.g * 1.45, _tint.b * 1.25, _tint.a)
+	if _warn_color.a > 0.0:
+		# The slow danger blink: eases into the warning colour and back.
+		var k: float = 0.5 - 0.5 * cos(_time * TAU / WARN_BLINK_PERIOD)
+		var hot := Color(_warn_color.r * 1.6, _warn_color.g * 1.6, _warn_color.b * 1.6, c.a)
+		c = c.lerp(hot, WARN_BLINK_DEPTH * k)
 	c.a *= _ghost_alpha
 	return c
+
+
+## Slow danger blink while a hit is aimed at this enemy (the damage preview):
+## red = the hit will kill it, yellow = it will crit. Transparent clears it.
+const WARN_BLINK_PERIOD := 1.2   # seconds per blink — slow, not a flash
+const WARN_BLINK_DEPTH := 0.65
+const WARN_LETHAL := Color(1.0, 0.12, 0.1)
+const WARN_CRIT := Color(1.0, 0.85, 0.15)
+var _warn_color := Color(0, 0, 0, 0)
+
+func set_warn_blink(color: Color) -> void:
+	if color == _warn_color:
+		return
+	_warn_color = color
+	if _sprite:
+		_sprite.modulate = _lit_tint()
+
+func get_warn_blink() -> Color:
+	return _warn_color
 
 
 func _process(delta: float) -> void:
@@ -1401,6 +1437,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _target_state != 0:
 		_sync_outline()
+	if _warn_color.a > 0.0:
+		_sprite.modulate = _lit_tint()
 	if _cp_mode:
 		_cp_step(delta)
 		return

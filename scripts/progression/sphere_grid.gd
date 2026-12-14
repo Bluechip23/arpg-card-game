@@ -546,14 +546,14 @@ func _build_constellations() -> void:
 		"windwalker", "Windwalker",
 		[5, 15, 16, 31, 32] as Array[int],
 		"Windwalker",
-		"+5 AGI (+5 max flash points). First card played after moving costs 10 less",
+		"+5 AGI. First card played after moving costs 10 less",
 		Color(0.3, 0.85, 0.4)  # light green
 	))
 	_add_constellation(Constellation.new(
 		"storm_runner", "Storm Runner",
 		[5, 16, 17, 32, 33] as Array[int],
 		"Storm Runner",
-		"+5 AGI (+5 max flash points). Gain 20 mana on each move",
+		"+5 AGI. Gain 20 mana on each move",
 		Color(0.2, 0.55, 0.95)  # electric blue
 	))
 

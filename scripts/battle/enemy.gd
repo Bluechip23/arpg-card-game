@@ -7586,14 +7586,58 @@ func _make_preview_label() -> Label3D:
 	add_child(lbl)
 	return lbl
 
-func show_damage_preview(amount: int, armor_amount: int = 0) -> void:
+## The marks beside the preview number (designer's art, 2026-12-09): the
+## skull when the hit will kill, the d20 when it will crit.
+const PREVIEW_SKULL := preload("res://assets/textures/ui/preview/lethal_skull.png")
+const PREVIEW_D20 := preload("res://assets/textures/ui/preview/crit_d20.png")
+var _preview_lethal := false
+var _preview_crit := false
+
+func show_damage_preview(amount: int, armor_amount: int = 0, lethal: bool = false, crit: bool = false) -> void:
 	## Preview above the enemy's head of what the selected card would do:
 	## red for the health damage, grey for what the armor would take, and
 	## "armor/health" (grey/red, a little smaller) when the hit would split —
-	## the same reading as the floating numbers after the hit.
+	## the same reading as the floating numbers after the hit. A killing hit
+	## sets the skull beside the number and blinks the enemy slowly red; a
+	## crit sets the d20 and blinks it yellow (red wins when both).
 	if amount <= 0 and armor_amount <= 0:
 		hide_damage_preview()
 		return
+	_preview_lethal = lethal
+	_preview_crit = crit
+	_show_preview_number(amount, armor_amount)
+	_place_preview_icons()
+	if _enemy_figure and _enemy_figure.has_method("set_warn_blink"):
+		var warn := Color(0, 0, 0, 0)
+		if lethal:
+			warn = SpriteEnemyFigure.WARN_LETHAL
+		elif crit:
+			warn = SpriteEnemyFigure.WARN_CRIT
+		_enemy_figure.set_warn_blink(warn)
+
+## What the preview currently shows: {"visible", "text", "lethal", "crit"}.
+func get_damage_preview_state() -> Dictionary:
+	var shown: bool = _damage_preview_label != null and is_instance_valid(_damage_preview_label) and _damage_preview_label.visible
+	return {"visible": shown, "text": _damage_preview_label.text if shown else "",
+		"lethal": shown and _preview_lethal, "crit": shown and _preview_crit}
+
+## The skull / d20 ride the number's Label3D: the crisp-text overlay
+## (WorldLabelOverlay.OVERLAY_ICONS) draws them right after the text.
+func _place_preview_icons() -> void:
+	var want: Array = []
+	if _preview_lethal:
+		want.append(PREVIEW_SKULL)
+	if _preview_crit:
+		want.append(PREVIEW_D20)
+	_damage_preview_label.set_meta(WorldLabelOverlay.OVERLAY_ICONS, want)
+
+## The pictures beside the preview number (skull, d20), in order.
+func get_damage_preview_icons() -> Array:
+	if _damage_preview_label == null or not _damage_preview_label.visible:
+		return []
+	return _damage_preview_label.get_meta(WorldLabelOverlay.OVERLAY_ICONS, [])
+
+func _show_preview_number(amount: int, armor_amount: int) -> void:
 	if not _damage_preview_label:
 		_damage_preview_label = _make_preview_label()
 	if not _armor_preview_label:
@@ -7627,6 +7671,12 @@ func hide_damage_preview() -> void:
 		_damage_preview_label.visible = false
 	if _armor_preview_label and is_instance_valid(_armor_preview_label):
 		_armor_preview_label.visible = false
+	if _damage_preview_label and is_instance_valid(_damage_preview_label):
+		_damage_preview_label.set_meta(WorldLabelOverlay.OVERLAY_ICONS, [])
+	_preview_lethal = false
+	_preview_crit = false
+	if _enemy_figure and _enemy_figure.has_method("set_warn_blink"):
+		_enemy_figure.set_warn_blink(Color(0, 0, 0, 0))
 
 #endregion
 #region STATUS EFFECTS

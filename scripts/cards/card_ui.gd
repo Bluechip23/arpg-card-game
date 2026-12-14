@@ -331,7 +331,9 @@ const FACE_LAYOUT := {
 	# 2026-11-16: the type bar and tempo strip thinner again, the art taller.
 	"badge": 0.85, "type_k": 0.4, "dots_k": 0.45, "dots_title_k": 0.6,
 	"title_rows": 2, "title_left": 26, "text_outline": 0,
-	"text_fade": {"mode": "picture", "fade": 0.55, "feather": 5},
+	# 2026-12-09: the rules box's picture always sits at 80% transparency
+	# (it read busy at full strength), not only under a long text.
+	"text_fade": {"mode": "picture", "fade": 0.8, "feather": 5, "always": true},
 }
 const TITLE_BAR_H := 23.0      # the name bar: two rows of NAME_DOUBLE_SIZE
 const TITLE_BAND_MIN := 6.0    # ...its plain inside never thinner than this
@@ -488,7 +490,60 @@ func _draw_frame_bands(host: Control) -> void:
 		# card where the rules band meets the foot.
 		var overlap := SEAM_OVERLAP if i < cuts.size() - 2 else 0.0
 		tr.size = Vector2(r.size.x * _kx, _my(bb) - _my(a) + overlap)
+		tr.material = _band_fade_material()
 		holder.add_child(tr)
+
+## face_layout.text_fade "picture" mode on a frame with a text mask: the
+## rules box's picture fades inside the frame strips themselves, through
+## frame_<type>_textmask.png (tools/card_text_masks.py) — white exactly over
+## the picture the rules text lies on, clear over the frame, its border and
+## the emblems that break into it (the Attack sword, the Defense shields...),
+## so the fade covers the text area and nothing else (designer, 2026-12-10).
+## The strips share one material per card; _place_text_fade sets its strength.
+const BAND_FADE_SHADER := """
+shader_type canvas_item;
+uniform sampler2D text_mask : filter_linear;
+uniform float strength = 0.0;
+uniform vec3 tint = vec3(0.10, 0.07, 0.06);
+uniform bool light = false;
+void fragment() {
+	float m = texture(text_mask, UV).r * strength;
+	COLOR.rgb = light ? mix(COLOR.rgb, tint, m) : COLOR.rgb * mix(vec3(1.0), tint, m);
+}
+"""
+static var _band_fade_shader: Shader = null
+static var _text_masks := {}
+var _band_fade_mat: ShaderMaterial = null
+
+## The frame's text mask (null for a frame without one).
+func _frame_text_mask() -> Texture2D:
+	if _frame.is_empty() or not _frame.has("bare"):
+		return null
+	var path: String = String(_frame["bare"]["tex"]).replace("_bare.png", "_textmask.png")
+	if not _text_masks.has(path):
+		_text_masks[path] = load(path) if ResourceLoader.exists(path) else null
+	return _text_masks[path]
+
+## The strips' shared fade material, or null when this face fades no picture.
+func _band_fade_material() -> ShaderMaterial:
+	var spec: Dictionary = face_layout.get("text_fade", {})
+	if spec.get("mode", "") != "picture":
+		return null
+	var mask: Texture2D = _frame_text_mask()
+	if mask == null:
+		return null
+	if _band_fade_shader == null:
+		_band_fade_shader = Shader.new()
+		_band_fade_shader.code = BAND_FADE_SHADER
+	if _band_fade_mat == null:
+		_band_fade_mat = ShaderMaterial.new()
+		_band_fade_mat.shader = _band_fade_shader
+	var light: bool = _frame.get("ink_dark", false)
+	_band_fade_mat.set_shader_parameter("text_mask", mask)
+	_band_fade_mat.set_shader_parameter("light", light)
+	_band_fade_mat.set_shader_parameter("tint", Vector3(0.93, 0.87, 0.72) if light else Vector3(0.10, 0.07, 0.06))
+	_band_fade_mat.set_shader_parameter("strength", float(spec.get("fade", 0.6)) if spec.get("always", false) else 0.0)
+	return _band_fade_mat
 
 ## A badge texture cropped to its art (the png's clear margin dropped).
 static var _badge_art := {}
@@ -594,9 +649,6 @@ func setup(card: Card, index: int, debuff_mgr: DebuffManager = null, dex_proc_ac
 			Card.CardType.UNPLAYABLE:
 				type_label.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
 				_type_color = Color(0.4, 0.4, 0.44)
-			Card.CardType.POWER:
-				type_label.add_theme_color_override("font_color", Color(0.8, 0.5, 1.0))
-				_type_color = Color(0.5, 0.3, 0.68)
 			Card.CardType.ENCHANTMENT:
 				type_label.add_theme_color_override("font_color", Color(0.2, 0.9, 0.8))
 				_type_color = Color(0.18, 0.58, 0.55)
@@ -807,10 +859,11 @@ func _make_cost_badge(host: Node, icon_path: String, pos: Vector2, num_y_bias: f
 
 var _slot_badge: Control = null
 
-## Slotted-card chip: the red dot plus a small glyph of the item TYPE holding
-## this card (kite shield for shields, bow for bows, sword for swords, ring
-## for rings, …). Hangs off the card's left edge below the mana badge. Pass
-## null to remove it.
+## Slotted-card chip: the red dot plus the inventory's own slot icon for the
+## item holding this card (the same icon its equipment cell shows: shield,
+## bow, sword, ring, …). A mythic shows a miniature of its own picture
+## instead. Hangs off the card's left edge below the mana badge. Pass null to
+## remove it.
 func set_slotted_item(item) -> void:
 	if _slot_badge and is_instance_valid(_slot_badge):
 		_slot_badge.queue_free()
@@ -820,8 +873,7 @@ func set_slotted_item(item) -> void:
 	var host: Node = get_node_or_null("Panel")
 	if host == null:
 		return
-	var key: String = UIGlyphs.item_glyph_key(item)
-	var tex: Texture2D = UIGlyphs.get_glyph(key)
+	var tex: Texture2D = slot_badge_texture(item)
 	if tex == null:
 		return
 	var chip := PanelContainer.new()
@@ -853,13 +905,35 @@ func set_slotted_item(item) -> void:
 	dot.add_theme_stylebox_override("panel", dst)
 	row.add_child(dot)
 	var icon := TextureRect.new()
+	icon.name = "SlotIcon"
 	icon.texture = tex
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.custom_minimum_size = Vector2(UIGlyphs.SZ, UIGlyphs.SZ)
+	# The inventory icons (32/64 texels) and the mythics' painted art (128)
+	# are all shrunk here, so they are filtered smoothly, not nearest.
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	icon.custom_minimum_size = Vector2(SLOT_BADGE_ICON, SLOT_BADGE_ICON)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(icon)
 	_slot_badge = chip
+
+const SLOT_BADGE_ICON := 22.0
+
+## The picture on the slotted-card chip: a mythic's own art when it has
+## some, else the inventory's slot icon for the item's type (a weapon's own
+## shape), else the old UI glyph.
+static func slot_badge_texture(item) -> Texture2D:
+	if item == null:
+		return null
+	if item.has_method("get_appearance_texture"):
+		var art: Texture2D = item.get_appearance_texture()
+		if art:
+			return art
+	var subtype: int = item.weapon_subtype if item.item_type == ItemData.ItemType.WEAPON else -1
+	var tex: Texture2D = ItemSilhouette.icon_for(item.item_type, subtype)
+	if tex:
+		return tex
+	return UIGlyphs.get_glyph(UIGlyphs.item_glyph_key(item))
 
 
 ## Small "TO" (Trials of Olorin) monogram seal in the middle of the card,
@@ -1069,7 +1143,7 @@ func _update_description() -> void:
 	var text: String = _card.get_display_description(effective)
 	if _frame.get("ink_dark", false):
 		# The light greens and reds read on the dark box, not the parchment.
-		text = text.replace("#8be98b", "#1d6b1d").replace("#ff9c9c", "#9a1d16") \
+		text = text.replace("#8be98b", "#1d6b1d").replace("#ff9c9c", "#9a1d16").replace("#ffd75a", "#7a4f00") \
 			.replace("[color=green]", "[color=#1d6b1d]").replace("[color=red]", "[color=#9a1d16]")
 	desc_label.text = text
 	_fit_description()
@@ -1192,7 +1266,8 @@ func _place_text_wash() -> void:
 ## stone round it keeps its look. {"fade": how dark (0-1), "feather": how
 ## far the fade runs off the text (card px), "lines": true to follow each
 ## line of text, false for the text's whole block; "mode": "picture" fades
-## the whole corner picture instead, and only when the text runs over it}.
+## the whole corner picture instead, only when the text runs over it unless
+## "always" is set}.
 const TEXT_FADE_SHADER := """
 shader_type canvas_item;
 render_mode blend_mul;
@@ -1244,7 +1319,15 @@ static var _text_fade_light_shader: Shader = null
 func _place_text_fade(host: Control) -> void:
 	var f: ColorRect = host.get_node_or_null("TextFade")
 	var plain: String = desc_label.get_parsed_text().strip_edges()
-	if plain == "":
+	var spec: Dictionary = face_layout["text_fade"]
+	if spec.get("mode", "") == "picture" and _band_fade_mat != null and _frame_text_mask() != null:
+		# Masked in the frame strips, exactly over the picture: no rect.
+		var shown: bool = spec.get("always", false) or (plain != "" and _desc_over_picture)
+		_band_fade_mat.set_shader_parameter("strength", float(spec.get("fade", 0.6)) if shown else 0.0)
+		if f:
+			f.visible = false
+		return
+	if plain == "" and not (spec.get("mode", "") == "picture" and spec.get("always", false)):
 		if f:
 			f.visible = false
 		return
@@ -1261,7 +1344,6 @@ func _place_text_fade(host: Control) -> void:
 		host.add_child(f)
 		host.move_child(f, 1)   # over the frame, under the text
 	(f.material as ShaderMaterial).shader = _text_fade_light_shader if _frame.get("ink_dark", false) else _text_fade_shader
-	var spec: Dictionary = face_layout["text_fade"]
 	var feather: float = float(spec.get("feather", 8.0))
 	var xf: Transform2D = host.get_global_transform().affine_inverse() * desc_label.get_global_transform()
 	var origin: Vector2 = xf.origin
@@ -1270,7 +1352,7 @@ func _place_text_fade(host: Control) -> void:
 	if spec.get("mode", "") == "picture":
 		# The whole corner picture fades, but only when the text runs over
 		# it: a text that fits beside the picture leaves it at full strength.
-		if not _desc_over_picture:
+		if not _desc_over_picture and not spec.get("always", false):
 			f.visible = false
 			return
 		var pxf: Transform2D = host.get_global_transform().affine_inverse() * desc_panel.get_global_transform()
@@ -1375,6 +1457,10 @@ func _rows_h(font: Font, w: float, fs: int) -> float:
 	var full: float = font.get_multiline_string_size(name_label.text, HORIZONTAL_ALIGNMENT_CENTER, w, fs).y
 	var rows := roundi(full / font.get_height(fs))
 	return full + (rows - 1) * NAME_ROWS_TIGHT
+
+## Re-reads the card's numbers (a counting card's live count, say).
+func refresh_description() -> void:
+	_update_description()
 
 func update_chance_display() -> void:
 	# Called when RNG re-rolls happen - update the description colors

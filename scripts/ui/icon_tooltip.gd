@@ -49,3 +49,62 @@ static func make(icon: Texture2D, text: String, accent: Color = EmeraldTheme.GOL
 	lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(lbl)
 	return row
+
+## Dark yellow / gold: the colour of a note the player must not miss (a locked
+## passive's unlock rule).
+const NOTE_COLOR := Color(0.86, 0.66, 0.16)
+
+## A boxed note set apart from a tooltip's body: `text` in NOTE_COLOR inside
+## its own gold-framed panel, so it reads as a tooltip of its own.
+static func note_box(text: String) -> Control:
+	var frame := PanelContainer.new()
+	frame.name = "NoteBox"
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.10, 0.07, 0.01, 0.95)
+	st.border_color = NOTE_COLOR
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(5)
+	st.set_content_margin_all(8)
+	frame.add_theme_stylebox_override("panel", st)
+	var lbl := Label.new()
+	lbl.name = "Note"
+	lbl.text = text
+	lbl.theme_type_variation = &"TooltipLabel"
+	lbl.add_theme_color_override("font_color", NOTE_COLOR)
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.custom_minimum_size = Vector2(320, 0)
+	frame.add_child(lbl)
+	return frame
+
+## A keyboard key drawn as a keycap: `label` on a dark cap with a lit rim and
+## a deeper bottom edge, `min_w` wide (a space bar is a long one). No pack
+## draws keys, so it is built from the tooltip's own gold. For a hotkey shown
+## in a hover window or as a badge on its button.
+static func key_cap(label: String, min_w: float = 0.0, font_size: int = 13) -> Control:
+	var cap := PanelContainer.new()
+	cap.name = "KeyCap"
+	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cap.custom_minimum_size = Vector2(min_w, 0)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.17, 0.15, 0.13)
+	st.border_color = Color(0.78, 0.68, 0.45)
+	st.set_border_width_all(1)
+	st.border_width_bottom = 3
+	st.set_corner_radius_all(4)
+	var pad: float = maxf(2.0, font_size * 0.35)
+	st.content_margin_left = pad * 2.0
+	st.content_margin_right = pad * 2.0
+	st.content_margin_top = pad * 0.5
+	st.content_margin_bottom = pad * 0.5
+	cap.add_theme_stylebox_override("panel", st)
+	var lbl := Label.new()
+	lbl.name = "Key"
+	lbl.text = label
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", font_size)
+	lbl.add_theme_color_override("font_color", Color(0.96, 0.92, 0.8))
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cap.add_child(lbl)
+	return cap

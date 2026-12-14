@@ -56,3 +56,25 @@ static func make_box(keyword: String, definition: String, width: float = 260.0) 
 	text.add_theme_color_override("font_color", COLOR_TEXT)
 	vb.add_child(text)
 	return box
+
+const COLOR_SLOTS_NAME := Color(1.0, 0.84, 0.4)
+const SLOTS_BORDER := Color(0.75, 0.6, 0.25)
+
+## "Slots Into": the kinds of item `card` can be slotted into (designer,
+## 2026-12-09), so the player sees how a card can join the deck without
+## inspecting each item. An unlabeled card says it goes in the deck only.
+static func slots_box(card: Card, width: float = 260.0) -> PanelContainer:
+	var items: Array[String] = card.slot_item_names() if card else ([] as Array[String])
+	var text: String
+	if items.is_empty():
+		text = "No items — this card goes straight into your deck."
+	else:
+		text = ", ".join(items)
+	var box := make_box("Slots Into", text, width)
+	box.name = "SlotsInto"
+	var st := box.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+	st.border_color = SLOTS_BORDER
+	box.add_theme_stylebox_override("panel", st)
+	var name_lbl := box.get_child(0).get_child(0) as Label
+	name_lbl.add_theme_color_override("font_color", COLOR_SLOTS_NAME)
+	return box

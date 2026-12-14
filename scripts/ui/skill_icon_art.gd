@@ -20,30 +20,48 @@ const DIR := "res://assets/textures/craftpix/icons/"
 # Buffs / debuffs (StatusIcons key: lower snake case, apostrophes stripped).
 # ---------------------------------------------------------------------------
 const STATUS := {
-	# Buffs
-	"thorns": "rpg_61", "focused": "rpg_47", "regen": "rpg_62",
-	"blessed": "game_65", "fortify": "game_12",
-	"strengthen": "rpg_42", "bolster": "pack_38", "haste": "game_37",
-	"cleanse": "game_82", "smith": "rpg_64", "steady": "pack_27",
-	"brace": "game_51", "resilient": "pack_24", "life_steal": "game_70",
-	"morphine": "game_60", "wear_down": "game_56", "invisible": "rpg_43",
-	"armor_break": "rpg_67", "shield_ready": "pack_75",
+	# Buffs. status_* keys are the designer's own icons
+	# (tools/cut_status_icons.py); the rest are craftpix pack picks.
+	"thorns": "status_thorns", "strengthen": "status_strengthen",
+	"regen": "status_regen", "haste": "status_haste",
+	"life_steal": "status_life_steal", "smith": "status_smith",
+	"invisible": "status_invisible", "keen": "status_keen",
+	"resilient": "status_resilient", "attune": "status_attune",
+	"bolster": "status_bolster", "elixir": "status_elixir",
+	"poisoned_blood": "status_poisoned_blood",
+	"focused": "status_focused", "blessed": "status_blessed", "fortify": "status_fortify",
+	"cleanse": "game_82", "steady": "status_steady", "brace": "game_51",
+	"morphine": "status_morphine", "wear_down": "status_wear_down",
+	"armor_break": "status_armor_break", "shield_ready": "pack_75",
 	"repelled_block": "rpg_68", "shield_of_growth": "rpg_28",
-	"demonic_rage": "rpg_52", "poisoned_blood": "game_1", "elixir": "rpg_74",
-	"keen": "game_18", "attune": "pack_60", "might": "rpg_90", "raged_circulation": "game_32",
+	"demonic_rage": "status_demonic_rage", "might": "status_might", "raged_circulation": "game_32",
 	"understanding": "game_5", "approach": "pack_62",
 	"enchanted_quiver": "game_68", "tighten_string": "pack_28",
-	"loaded_die": "game_88", "taunt": "rpg_33", "tree": "rpg_63",
-	"cupid": "pack_83", "marked": "game_86",
-	# Debuffs
-	"bleed": "rpg_21", "stun": "rpg_93", "disarm": "rpg_67", "silence": "rpg_9",
-	"burn": "rpg_27", "poison": "rpg_45", "cursed": "pack_3", "frozen": "rpg_2",
-	"cuffed": "game_73", "shocked": "rpg_11", "slowed": "rpg_26",
-	"staggered": "game_56", "drain": "rpg_69", "weighted": "game_29",
-	"hexed": "rpg_77", "locked": "game_2", "rooted": "pack_49",
-	"clumsy": "rpg_91", "vulnerable": "game_86", "brittle": "game_23",
-	"cold": "rpg_83", "blind": "game_48", "weakened": "rpg_58",
-	"exposed": "rpg_16", "fear": "rpg_10",
+	"loaded_die": "game_88",
+	# Debuffs. status_* keys are the designer's own icons
+	# (tools/cut_status_icons.py); the rest are craftpix pack picks.
+	"bleed": "status_bleed", "blind": "status_blind", "burn": "status_burn",
+	"brittle": "status_brittle", "choke": "status_choke",
+	"clumsy": "status_clumsy", "cold": "status_cold", "cuffed": "status_cuffed",
+	"cursed": "status_cursed", "disarm": "status_disarm", "silence": "status_silence",
+	"stun": "status_stun", "weakened": "status_weakened",
+	"drain": "status_drain", "poison": "status_poison", "marked": "status_marked",
+	"rooted": "status_rooted", "shocked": "status_shocked",
+	"slowed": "status_slowed", "staggered": "status_staggered",
+	"weighted": "status_weighted", "hexed": "status_hexed",
+	"locked": "status_locked", "vulnerable": "status_vulnerable",
+	"frozen": "rpg_2",
+	# Enemy-only (the card effects that land on an enemy).
+	"exposed": "status_exposed", "fear": "status_fear", "taunt": "status_taunt",
+	"tree": "status_tree", "cupid": "status_cupid",
+	"polymorph": "status_polymorph", "frostbitten": "status_frostbitten",
+	"gravebound": "status_gravebound", "exposed_defense": "status_exposed_defense",
+	# Item-made statuses wear the item's own art (designer, 2026-12-04).
+	"narashimha": "res://assets/items/mythic/mane_of_narashimha.png",
+	# The player's.
+	"lost_in_the_labyrinth": "status_lost_in_the_labyrinth",
+	"marvolos_misunderstanding": "status_marvolos_misunderstanding",
+	"soul_mourning": "game_78",  # a wailing blue spirit
 }
 
 # ---------------------------------------------------------------------------
@@ -475,6 +493,7 @@ const CARDS := {
 	"wrath_of_the_sea": "rpg_11", "gargle_and_spit": "rpg_11", "psionic_flow": "game_3",
 	"mind_over_matter": "game_63", "mind_mend": "game_63", "mana_surge": "game_6",
 	"gain_mana": "game_6", "djinn_wish": "game_73", "heavy_greedy_cheese": "game_60", "hope_this_works": "game_73",
+	"lodestone_field": "game_74", "ember_heart": "game_74",  # kept from the old Power pool
 	"the_lights_favor": "rpg_5", "gift_from_the_gods": "pack_18", "halo": "pack_23",
 	"balance_of_alnilam": "game_88", "protection_from_alnitak": "game_12",
 	"curse_of_the_living": "pack_3", "the_nibelung_curse": "pack_3",
@@ -541,7 +560,6 @@ const CARD_POOLS := {
 	"UTILITY_SPELL": ["rpg_41", "rpg_47", "game_6", "game_3", "rpg_53", "game_36", "pack_17"],
 	"UTILITY_TRAP": ["game_45", "game_53", "pack_4", "pack_98"],
 	"REACTION": ["game_37", "rpg_68", "rpg_44", "pack_33", "game_11", "pack_75"],
-	"POWER": ["rpg_42", "rpg_90", "game_64", "pack_30", "rpg_50", "game_74"],
 	"ENCHANTMENT": ["game_29", "rpg_53", "game_25", "game_36", "game_73", "rpg_86"],
 	"UNPLAYABLE": ["game_10", "rpg_10", "pack_3", "rpg_77", "game_40"],
 }
@@ -551,12 +569,13 @@ static var _cache: Dictionary = {}
 
 
 static func texture(key: String) -> Texture2D:
-	## Texture for a pack key ("rpg_61"), cached; null when the export is missing.
+	## Texture for a pack key ("rpg_61") or a full res:// path (an item's own
+	## art), cached; null when the file is missing.
 	if key == "":
 		return null
 	if _cache.has(key):
 		return _cache[key]
-	var path := DIR + key + ".png"
+	var path := key if key.begins_with("res://") else DIR + key + ".png"
 	var tex: Texture2D = null
 	if ResourceLoader.exists(path):
 		tex = load(path) as Texture2D

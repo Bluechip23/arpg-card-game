@@ -121,6 +121,14 @@ func _initialize() -> void:
 	var ae = Card.create_by_id("absorb_essence")
 	_check(ae != null and not ae.slot_labels.has(Card.CardKeyword.TOME) and ae.slot_labels.has(Card.CardKeyword.WAND), "Absorb Essence carries Wand, not Tome")
 	_check(Card.keyword_name(Card.CardKeyword.TOME) == "Wand", "the Tome label reads Wand")
+	# No "Tomes" anywhere the player reads (designer, 2026-12-10).
+	var no_tomes := true
+	for kw in Card.SLOT_LABEL_ITEMS:
+		for n in Card.SLOT_LABEL_ITEMS[kw]:
+			if String(n).to_lower().contains("tome"):
+				no_tomes = false
+	_check(no_tomes, "no slot list names Tomes")
+	_check(ItemData.get_weapon_subtype_name(ItemData.WeaponSubtype.TOME) == "Wand", "a book's type line reads Wand")
 
 	# The designer's table landed.
 	var axe = ItemData.create("axes_axe")

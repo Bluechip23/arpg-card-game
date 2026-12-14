@@ -412,14 +412,7 @@ func _show_stat_allocation(character: CharacterData, on_confirm: Callable) -> vo
 		_alloc_tutorial.add_theme_color_override(fc, EmeraldTheme.GOLD.lightened(0.2))
 	_alloc_tutorial.toggled.connect(func(_on: bool): _alloc_refresh())
 	tut_row.add_child(_alloc_tutorial)
-	var tut_note := Label.new()
-	tut_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tut_note.text = "Olorin explains each stat as you play. Your %d points wait for your first level-up." % ALLOC_TOTAL
-	tut_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tut_note.custom_minimum_size = Vector2(420, 0)
-	tut_note.add_theme_font_size_override("font_size", 14)
-	tut_note.add_theme_color_override("font_color", EmeraldTheme.TEXT_DIM)
-	vb.add_child(tut_note)
+	# No note under the box (designer, 2026-12-11): the checkbox says enough.
 
 	vb.add_child(HSeparator.new())
 

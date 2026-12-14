@@ -17,7 +17,7 @@ func _initialize() -> void:
 	quit(0)
 
 func _dump_cards() -> Array:
-	var type_names = ["Attack", "Defense", "Utility", "Reaction", "Unplayable", "Power", "Enchantment"]
+	var type_names = ["Attack", "Defense", "Utility", "Reaction", "Unplayable", "Enchantment"]
 	var cards: Array = []
 	for card in Card.get_all_cards(false):
 		var type_idx = card.card_type as int

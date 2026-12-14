@@ -17,7 +17,7 @@ static func get_weapon_subtype_name(subtype: int) -> String:
 		WeaponSubtype.AXE: return "Axe"
 		WeaponSubtype.HAMMER: return "Hammer"
 		WeaponSubtype.WAND: return "Wand"
-		WeaponSubtype.TOME: return "Tome"
+		WeaponSubtype.TOME: return "Wand"   # the books are wands to the player; no "Tome" (designer, 2026-12-10)
 		WeaponSubtype.STAFF: return "Staff"
 	return "Weapon"
 # Order matters for save compat — only append new rarities. (BASIC was
@@ -906,6 +906,23 @@ func can_move_slotted_card_to(card, index: int) -> bool:
 		return false
 	return true
 
+## Whether `card` could sit in one of this item's slots at all: the label
+## (and colour) gate alone, whatever is slotted here now and wherever the card
+## sits. The Manage Deck grid lights its squares by it.
+func card_fits(card) -> bool:
+	for i in range(total_card_slots()):
+		if card_fits_at(card, i):
+			return true
+	return false
+
+## card_fits for one slot (a coloured slot takes only its element).
+func card_fits_at(card, index: int) -> bool:
+	if card == null or card.granted_by_item != null:
+		return false
+	if index < 0 or index >= total_card_slots():
+		return false
+	return _label_gate_ok(card, index)
+
 ## The gates shared by every slotting path, for the slot at `index`.
 func _slot_gate_ok(card, index: int) -> bool:
 	# A card an item provides is part of that item's kit — it can never be
@@ -916,6 +933,10 @@ func _slot_gate_ok(card, index: int) -> bool:
 	# slotted into another.
 	if card.slotted_in_item != null:
 		return false
+	return _label_gate_ok(card, index)
+
+## The label / colour gate for the slot at `index`.
+func _label_gate_ok(card, index: int) -> bool:
 	# Feral Evocation: each colored slot takes only a card of its element —
 	# red Burn, blue Cold, yellow Shock, green Poison. The slot's color is
 	# the gate (a plain slot past the colors takes any labeled card).

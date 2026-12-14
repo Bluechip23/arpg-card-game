@@ -174,8 +174,9 @@ func _test_fodder_rules() -> void:
 		inv.store_item(Fixtures.sword())
 
 	# A fodder copy with a slotted card is protected
-	var card = Card.create_by_id("slash")
-	inv.stored_items[1].slot_card(card)
+	# (Slash went deck-only — no slot label — so a Sword-labelled card.)
+	var card = Card.create_by_id("taunt")
+	_check(inv.stored_items[1].slot_card(card), "a Sword-labelled card slots into the copy")
 	_check(ItemForge.get_fodder_copies(inv, target).size() == 2,
 		"copies holding enchanted cards are not fodder")
 	_check(not ItemForge.can_forge(inv, target), "not enough clean copies -> blocked")

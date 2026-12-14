@@ -1218,9 +1218,11 @@ func _get_stat_detail(label: String) -> String:
 	elif label.begins_with("INT"):
 		return "Intelligence: +spell damage, +mana regen"
 	elif label.begins_with("WIS"):
-		return "Wisdom: +1 Brain point per point (Peek / Insight draws), +1 hand size per 10"
+		# Brain / Flash points are part of what WIS / AGI are; not re-explained
+		# here (designer, 2026-12-09).
+		return "Wisdom: +1 hand size per 10"
 	elif label.begins_with("AGI"):
-		return "Agility: +1 Flash point per point (tempo-free tiles, sidestep block, attack-speed ticks)"
+		return ""
 	elif label.begins_with("DET"):
 		return "Determination: stats scale with missing HP"
 	elif label.begins_with("HP"):
@@ -1299,7 +1301,6 @@ func _on_unlock_pressed() -> void:
 		return
 	sphere_inventory.spend_sphere_for_node(node.node_type)
 	_update_points_label()
-	_set_info("Unlocked: %s — %s" % [node.label, node.description])
 	node_unlocked.emit(_popup_node_id)
 
 	# Grant retrospective token if this was a retrospective node
@@ -1312,10 +1313,14 @@ func _on_unlock_pressed() -> void:
 	# Refresh constellation list to show updated progress
 	_refresh_constellation_list()
 
-	# Refresh popup to show new state
+	# Invested: the click-popup closes, and the node's ordinary hover box
+	# shows it unlocked — gone again as soon as the mouse moves off the node,
+	# like any hover (designer, 2026-12-09: it used to reopen and stay up
+	# until clicked away).
 	var node_id = _popup_node_id
 	_close_detail_popup()
-	_open_detail_popup(node_id)
+	_hovered_node_id = node_id
+	_update_info_label()
 
 # ============================================
 # POPUP HELPERS

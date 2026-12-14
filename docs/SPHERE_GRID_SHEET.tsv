@@ -253,8 +253,8 @@ Iron Will	iron_will	On kill: gain 3 armor and heal 2 HP	1: STR +1; 7: STR +1; 8:
 Blood Hunter	blood_hunter	Attacks have +15% chance to apply bleed. Bleed deals +2 per tick	1: STR +1; 8: HP +10; 9: DEX +1; 21: +3 Stats; 22: HP +12	5	Iron Will, Crimson Edge	Iron Will: 1, 8; Crimson Edge: 21
 Arcane Current	arcane_current	Spell cards deal +5 bonus damage	3: INT +1; 11: INT +1; 12: Mana +10; 25: +3 Stats; 26: Mana +15	5	Mind Weaver	Mind Weaver: 3, 11
 Mind Weaver	mind_weaver	On spell cast: 20% chance to draw a card. +30 max mana	3: INT +1; 10: HP +10; 11: INT +1; 23: +3 Stats; 24: Mana +15	5	Arcane Current	Arcane Current: 3, 11
-Windwalker	windwalker	+5 AGI (+5 max flash points). First card played after moving costs 10 less	5: AGI +1; 15: AGI +1; 16: Mana +10; 31: null; 32: null	5	Storm Runner, Shadow Strike	Storm Runner: 5, 16, 32; Shadow Strike: 31, 32
-Storm Runner	storm_runner	+5 AGI (+5 max flash points). Gain 20 mana on each move	5: AGI +1; 16: Mana +10; 17: DET +1; 32: null; 33: null	5	Windwalker, Unyielding, Shadow Strike	Windwalker: 5, 16, 32; Unyielding: 17; Shadow Strike: 32
+Windwalker	windwalker	+5 AGI. First card played after moving costs 10 less	5: AGI +1; 15: AGI +1; 16: Mana +10; 31: null; 32: null	5	Storm Runner, Shadow Strike	Storm Runner: 5, 16, 32; Shadow Strike: 31, 32
+Storm Runner	storm_runner	+5 AGI. Gain 20 mana on each move	5: AGI +1; 16: Mana +10; 17: DET +1; 32: null; 33: null	5	Windwalker, Unyielding, Shadow Strike	Windwalker: 5, 16, 32; Unyielding: 17; Shadow Strike: 32
 Sage's Insight	sages_insight	Draw 1 extra card per tempo cycle	4: WIS +1; 13: WIS +1; 14: Mana +10; 28: Mana +15; 29: +3 Stats	5	Nature's Grace	Nature's Grace: 28, 29
 Unyielding	unyielding	Below 50% HP: gain 3 armor each cycle. Determination scaling +20%	6: DET +1; 17: DET +1; 18: HP +10; 35: null; 36: null	5	Storm Runner, Iron Bastion	Storm Runner: 17; Iron Bastion: 36
 Crimson Edge	crimson_edge	Attacks heal for 8% of damage dealt	20: HP +12; 21: +3 Stats; 38: HP +10; 39: STR +3; 40: Block +1	5	Iron Will, Blood Hunter	Iron Will: 20; Blood Hunter: 21

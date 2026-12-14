@@ -183,7 +183,7 @@ func _test_blast_stick() -> void:
 func _test_granted_cards() -> void:
 	print("-- Granted cards build from their ids --")
 	var pol = Card.create_by_id("element_pollination")
-	_check(pol != null and pol.card_type == Card.CardType.POWER and pol.maintain_cost == 60 and pol.tempo_cost == 3,
+	_check(pol != null and pol.auto_maintain and pol.maintain_cost == 60 and pol.tempo_cost == 3,
 		"Element Pollination is a 60m/3t Maintain")
 	var ash = Card.create_by_id("from_the_ashes")
 	_check(ash != null and ash.mana_cost == 80 and ash.tempo_cost == 2 and ash.school == Card.CardSchool.SPELL,

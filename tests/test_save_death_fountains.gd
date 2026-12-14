@@ -168,6 +168,7 @@ func _test_in_battle() -> void:
 	var start: Vector3 = dm.get_player_start_world()
 	main.player.position = start + Vector3(4, 0, 2)
 	main.player.target_position = main.player.position
+	var death_cell: Vector2i = main.grid_manager.world_to_grid(main.player.position)
 	stats.take_direct_damage(stats.current_health + 50)
 	await _settle(2)
 	_check(stats.current_health <= 0, "lethal damage drops health to 0")
@@ -178,3 +179,11 @@ func _test_in_battle() -> void:
 	_check(pg == dm.player_start, "the player rises at the level's start tile (%s)" % [pg])
 	_check(stats.current_health == stats.max_health, "…at full health")
 	_check(not main._solo_fallen, "…ready to fall again")
+	# The fallen hero's gear stays on the tile where they fell.
+	var pile: Node3D = main._fallen_piles.get(death_cell)
+	_check(pile != null and is_instance_valid(pile) and pile.is_inside_tree(), "a gear pile is left on the death tile")
+	if pile:
+		_check(main.grid_manager.world_to_grid(pile.position) == death_cell, "…on that very tile")
+		var spr: Sprite3D = pile.get_node_or_null("Sprite")
+		_check(spr != null and spr.texture != null and spr.texture.resource_path == main.FALLEN_PILE_TEXTURE, "…drawn with the fallen-pile art")
+	_check(main._fallen_piles.size() == 1, "one pile per death")

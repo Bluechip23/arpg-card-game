@@ -412,34 +412,10 @@ func _refresh() -> void:
 			armor_txt += "  (Exposed again in %d tempo)" % _enemy.exposed_cooldown_tempo
 		_add_row("Armor", armor_txt, Color(0.65, 0.65, 0.85))
 
-	# Attack: base plus every live amplification / reduction
-	var base: int = _enemy.attack_damage
-	var mods: Array[String] = []
-	var total: int = base
-	if _enemy.strength > 0:
-		mods.append("+%d enraged strength" % _enemy.strength)
-		total += _enemy.strength
-	if _enemy.pack_attack_bonus > 0:
-		mods.append("+%d pack fury" % _enemy.pack_attack_bonus)
-		total += _enemy.pack_attack_bonus
-	if _enemy.enemy_type == Enemy.EnemyType.WOLF and _enemy._wolf_aura_active():
-		mods.append("+2 pack aura")
-		total += 2
-	if _enemy.enemy_type == Enemy.EnemyType.BUGBEAR and _enemy.hits_taken == 0:
-		mods.append("+%d first strike (ready)" % Enemy.BUGBEAR_FIRST_STRIKE)
-		total += Enemy.BUGBEAR_FIRST_STRIKE
-	if _enemy.attack_reduction > 0:
-		mods.append("-%d worn down" % _enemy.attack_reduction)
-		total -= _enemy.attack_reduction
-	total = max(0, total)
-	var atk_color := Color(0.9, 0.9, 0.9)
-	if total > base:
-		atk_color = Color(1.0, 0.5, 0.4)   # amplified — warn the player
-	elif total < base:
-		atk_color = Color(0.5, 0.9, 1.0)   # reduced
-	_add_row("Attack", "%d" % total if mods.is_empty() else "%d (base %d)" % [total, base], atk_color)
-	for m in mods:
-		_add_sub_row(m)
+	# No "Attack" row (designer, 2026-12-09): the number only ever fed some of
+	# an enemy's named moves, and some enemies none at all (the Armored
+	# Troll's Kick and Smash deal their own). Each move's hover says what it
+	# deals, live bonuses included (EnemyMoveInfo.explain_for).
 
 	# Actions: every move with its tempo and keywords (Async / Channel /
 	# Disruptable / Trigger — Sync, Immediate, Non-interruptible are implied),
@@ -712,6 +688,9 @@ func _fill_move_tip(info: Dictionary) -> void:
 	var text := str(info["text"])
 	if text != "":
 		vb.add_child(_tip_label("What it does", text, inner, f, Color(0.92, 0.92, 0.95)))
+	var now := str(info.get("now", ""))
+	if now != "":
+		vb.add_child(_tip_label("Right now", now, inner, f, Color(1.0, 0.55, 0.45)))
 	for wl in info["windup"]:
 		vb.add_child(_tip_label(str(wl[0]), "%s: %s" % [wl[0], wl[1]], inner, f, Color(0.75, 0.85, 1.0)))
 

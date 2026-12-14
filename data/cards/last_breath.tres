@@ -6,7 +6,7 @@
 script = ExtResource("1_p5hfy")
 card_id = "last_breath"
 card_name = "Last Breath"
-description = "Consume all remaining mana. Deal 3 damage per mana spent."
+description = "Consume all remaining mana. Deal 3 damage per 10 mana spent."
 mana_cost = 0
 tempo_cost = 5
 is_ranged = true

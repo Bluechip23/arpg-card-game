@@ -3,11 +3,13 @@ extends Resource
 
 ## Card resource that holds card data
 
-enum CardType { ATTACK, DEFENSE, UTILITY, REACTION, UNPLAYABLE, POWER, ENCHANTMENT }
+## There is no Power type (designer, 2026-12-11): a card that stays in play
+## is a Maintain card of its own type (maintain_cost + auto_maintain).
+enum CardType { ATTACK, DEFENSE, UTILITY, REACTION, UNPLAYABLE, ENCHANTMENT }
 ## Slot-compatibility label: which item slots a card may be enchanted into
 ## (belt→Pocket, ring→Gem, boots→Swift, shield→Buckler, helm→Crown,
 ## gauntlets→Fist, bow/quiver→Arrow, chest→Bulwark, and every weapon type
-## its own: Sword, Axe, Dagger, Hammer, Spear, Wand, Staff; a tome reads as Wand). Any card may sit in the bare
+## its own: Sword, Axe, Dagger, Hammer, Spear, Wand, Staff; the books read as Wand). Any card may sit in the bare
 ## deck; an unlabeled card can ONLY sit there. A card that may only exist
 ## inside a slot is flagged requires_engraving (the Engrave keyword).
 enum CardKeyword { NONE, ARROW, POCKET, GEM, SWIFT, BUCKLER, CROWN, FIST, SWORD, AXE, DAGGER, HAMMER, SPEAR, BULWARK, WAND, TOME, STAFF }
@@ -23,6 +25,32 @@ const KEYWORD_NAMES := {
 
 static func keyword_name(kw: int) -> String:
 	return KEYWORD_NAMES.get(kw, "")
+
+## The kinds of item each slot label lets a card go into (ItemData's
+## _get_default_keyword_for_item_type, read the other way round).
+const SLOT_LABEL_ITEMS := {
+	CardKeyword.ARROW: ["Bows", "Quivers"], CardKeyword.POCKET: ["Belts"],
+	CardKeyword.GEM: ["Rings"], CardKeyword.SWIFT: ["Boots"],
+	CardKeyword.BUCKLER: ["Shields"], CardKeyword.CROWN: ["Helms"],
+	CardKeyword.FIST: ["Gauntlets"], CardKeyword.SWORD: ["Swords"],
+	CardKeyword.AXE: ["Axes"], CardKeyword.DAGGER: ["Daggers"],
+	CardKeyword.HAMMER: ["Hammers"], CardKeyword.SPEAR: ["Polearms"],
+	# No "Tomes" anywhere the player reads (designer, 2026-12-10): the books
+	# take Wand cards and are named as wands.
+	CardKeyword.BULWARK: ["Chest armour"], CardKeyword.WAND: ["Wands"],
+	CardKeyword.TOME: ["Wands"], CardKeyword.STAFF: ["Staves"],
+}
+
+## The kinds of item this card can be slotted into, from its slot labels, in
+## label order without repeats ("Belts", "Rings"...). Empty for an unlabeled
+## card (it lives in the bare deck only).
+func slot_item_names() -> Array[String]:
+	var out: Array[String] = []
+	for kw in slot_labels:
+		for item_name in SLOT_LABEL_ITEMS.get(kw, []):
+			if not out.has(item_name):
+				out.append(item_name)
+	return out
 
 # The card's SCHOOL — how the card is delivered — orthogonal to CardType (its
 # role: offense/defense/utility). A spell can be offensive (Fireball) or
@@ -588,8 +616,8 @@ var _spell_power_taken: bool = false  # Wizard Hat: this execution took the arme
 @export var has_on_draw: bool = false  # Card triggers an effect when drawn
 @export var on_draw_effect: String = ""  # Description of the on-draw effect
 @export var discard_on_draw: bool = false  # If true, card is discarded immediately after on-draw effect
-@export var maintain_cost: int = 0  # Mana reserved while this card is maintained (Power cards)
-@export var auto_maintain: bool = false  # Non-Power card that is maintained the moment it is played (Barbed Exterior, Forever Armor)
+@export var maintain_cost: int = 0  # Mana reserved while this card is maintained
+@export var auto_maintain: bool = false  # Maintained the moment it is played (Barbed Exterior, Forever Armor)
 @export var erase_tempo: int = 0  # If > 0, card is deleted from deck after this many tempo (Erase keyword)
 @export var erase_tempo_remaining: int = 0  # Tracks remaining tempo before erase triggers
 var rt_chosen_debuff: String = ""  # Release Tension: which enemy debuff the player chose to drain
@@ -1007,6 +1035,7 @@ func get_display_description(effective: Dictionary) -> String:
 	if rng_outcomes_data.size() > 0 and has_been_rolled():
 		text = get_colored_description()
 	text = live_sticky_text(text)
+	text = live_erase_text(text)
 	if effective.is_empty():
 		return text
 	for kind in ["damage", "block", "heal"]:
@@ -1014,7 +1043,31 @@ func get_display_description(effective: Dictionary) -> String:
 		if effective.has(kind) and effective.has(base_key) \
 				and effective[kind] != effective[base_key]:
 			text = _sub_number(text, effective[base_key], effective[kind], kind)
+	if effective.has("count"):
+		text = live_count_text(text, int(effective["count"]))
 	return text
+
+## Cards that count something as they play out: the live count reads in
+## brackets right after these words (designer, 2026-12-09: "Deal 3 damage
+## for each card discarded this cycle (2)."), so the player can work out
+## what the card will do. Main.live_card_count supplies the number.
+const LIVE_COUNT_ANCHOR := {
+	"exacerbate_wounds": "this cycle",     # cards discarded this cycle
+	"fireball": "this cycle",              # other fire spells cast this cycle
+	"down_but_not_out": "your character",  # debuff stacks on you
+	"defensive_awareness": "within 2 spaces",  # enemies that close
+	"specific_strike": "in your hand",     # other cards in hand
+}
+
+func live_count_text(text: String, count: int) -> String:
+	var anchor: String = LIVE_COUNT_ANCHOR.get(card_id, "")
+	if anchor == "":
+		return text
+	var at := text.find(anchor)
+	if at < 0:
+		return text
+	var end := at + anchor.length()
+	return "%s [color=#ffd75a](%d)[/color]%s" % [text.substr(0, end), count, text.substr(end)]
 
 ## Sticky uses left right now (the printed count minus the uses spent since
 ## the card was drawn).
@@ -1032,6 +1085,20 @@ func live_sticky_text(text: String) -> String:
 		_sticky_re = RegEx.new()
 		_sticky_re.compile("(?i)(sticky\\s+)\\d+")
 	return _sticky_re.sub(text, "${1}%d" % sticky_uses_left())
+
+static var _erase_re: RegEx = null
+
+## "Erase N" in a description reads the tempo LEFT on the card's fuse, so
+## the face counts down as tempo passes (Lightly Dazed: Erase 40 → 39 → …).
+## "Erased after use" / "erased when played" carry no number and stay as
+## they are.
+func live_erase_text(text: String) -> String:
+	if erase_tempo <= 0 or erase_tempo_remaining >= erase_tempo:
+		return text
+	if _erase_re == null:
+		_erase_re = RegEx.new()
+		_erase_re.compile("(?i)\\b(erase\\s+)\\d+")
+	return _erase_re.sub(text, "${1}%d" % maxi(0, erase_tempo_remaining))
 
 ## Words that identify which number in a description belongs to which stat,
 ## so two stats sharing the same base value (e.g. Fortify Alliance's 5 heal
@@ -1312,7 +1379,6 @@ static func get_keyword_definitions() -> Dictionary:
 		"attack": "Deals damage.",
 		"defense": "Gives armor or blocks.",
 		"utility": "Draw, heal, move, buff and other support.",
-		"power": "Stays in play while you pay its Maintain cost.",
 		"reaction": "Plays itself from your hand when its condition is met. Costs 0 mana; no tempo unless shown.",
 		"unplayable": "Can't be played. Takes a hand slot.",
 		"enchantment": "Can't be played. Gives its bonus while in your hand. Discarded after 2 cycles.",
@@ -1413,8 +1479,6 @@ func get_matching_keywords() -> Array:
 	var search_text := description.to_lower()
 
 	# Also check card type name and properties
-	if card_type == CardType.POWER:
-		_add_keyword_match(found_keys, matches, all_keywords, "power")
 	if card_type == CardType.REACTION:
 		_add_keyword_match(found_keys, matches, all_keywords, "reaction")
 	if maintain_cost > 0:
@@ -2568,7 +2632,7 @@ func _execute_card(target, player_stats: PlayerStats = null, deck_manager = null
 			pass  # Crushing the brood (the 50 mana) IS the effect — erase_on_play removes it
 		"reckless_strike":
 			_execute_reckless_strike(target, is_empowered, player_stats, damage_reduction_pct, self_damage_percent, buff_mgr)
-		# === Power Cards (Maintain) ===
+		# === Maintain Cards ===
 		"halo":
 			_execute_halo(player_stats, buff_mgr)
 		"armored_discipline":
@@ -3631,11 +3695,27 @@ func _execute_preparation(player_stats: PlayerStats, deck_manager = null) -> voi
 		deck_manager.prep_utility_persist = true
 	print("[CARD] Preparation! Next 2 utility cards cost 20 less")
 
+## Exacerbate Wounds' damage per discarded card: its printed 3, scaled by
+## the player's physical damage (STR, gear, sphere grid) like any hit's base.
+const EXACERBATE_PER_CARD := 3
+
+static func exacerbate_per_card(player_stats: PlayerStats) -> int:
+	if player_stats == null:
+		return EXACERBATE_PER_CARD
+	return player_stats.get_effective_physical_damage(EXACERBATE_PER_CARD)
+
 func _execute_exacerbate_wounds(target, player_stats: PlayerStats, deck_manager = null, buff_mgr: BuffManager = null) -> void:
 	var discard_count = 0
 	if deck_manager:
 		discard_count = deck_manager.true_discards_this_cycle  # discards, never plays
-	var total_damage := _roll_hit_damage(discard_count * 3, player_stats, buff_mgr)
+	# Each discarded card is worth the stat-scaled 3 (designer, 2026-12-09:
+	# the 3 follows the player's stats); then the card's own bonus,
+	# Strengthen and the crit roll, once, as for any hit.
+	var total_damage: int = discard_count * exacerbate_per_card(player_stats) + bonus_damage
+	if buff_mgr:
+		total_damage += buff_mgr.consume_strengthen()
+		if buff_mgr.roll_crit():
+			total_damage = crit_multiply(total_damage, player_stats, target)
 	last_damage_dealt = total_damage
 	if target and target.has_method("take_damage"):
 		target.take_damage(total_damage, true, damage_type)
@@ -3980,9 +4060,9 @@ func _execute_thrown_stone(target, player_stats: PlayerStats, buff_mgr: BuffMana
 		print("[CARD] Thrown Stone dealt %d damage!" % total_damage)
 
 #endregion
-#region POWER CARDS (Maintain keyword)
+#region MAINTAIN CARDS
 # ============================================
-# POWER CARDS (Maintain keyword)
+# MAINTAIN CARDS
 # ============================================
 
 func _execute_halo(player_stats: PlayerStats, buff_mgr: BuffManager = null) -> void:
@@ -4028,7 +4108,7 @@ static func create_energy_barrier(armor: int = 5) -> Card:
 ## comes from the passive's rank when played (create only sets the text).
 static func create_endured_tolerance(percent: int = 5) -> Card:
 	var card := create_by_id("endured_tolerance")
-	card.description = "Gain %d%% resistance to all damage for %d tempo; another copy adds %d more tempo. Erase 20 (waits for the Glut to end)." % [
+	card.description = "Gain %d%% resistance to all damage for %d tempo; another copy adds %d more tempo. Erase 20." % [
 		percent, ENDURED_TOLERANCE_TEMPO, ENDURED_TOLERANCE_TEMPO]
 	return card
 
@@ -4061,7 +4141,7 @@ func _execute_cultish_wounds(player_stats: PlayerStats, buff_mgr: BuffManager = 
 		print("[CARD] Cultish Wounds activated! Took 1 HP damage (ignoring armor). Reserving %dM. Repeats every cycle." % maintain_cost)
 
 # ============================================
-# FOUNTAIN OF LIFE (Power card with Maintain)
+# FOUNTAIN OF LIFE (Maintain card)
 #endregion
 #region fountain_of_life
 # ============================================

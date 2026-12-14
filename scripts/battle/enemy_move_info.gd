@@ -336,12 +336,41 @@ static func explain(type: int, action: Dictionary, attack_damage: int = -1, dmg_
 		"windup": windup_lines(action),
 		"keywords": (e.get("kw", []) as Array).duplicate(),
 		"cards": (e.get("cards", []) as Array).duplicate(),
+		"now": "",
 	}
 	return out
 
 ## The same for a live enemy: its own band-scaled damage and move.
 static func explain_for(enemy: Enemy, action: Dictionary) -> Dictionary:
-	return explain(enemy.enemy_type, action, enemy.attack_damage, enemy._pps_dmg, int(enemy.move_distance))
+	var out := explain(enemy.enemy_type, action, enemy.attack_damage, enemy._pps_dmg, int(enemy.move_distance))
+	# A move that deals the enemy's attack damage says what it hits for at
+	# this moment when something is adding to it (this used to sit on the
+	# inspect box's old "Attack" row).
+	var e := entry(enemy.enemy_type, str(action.get("name", "")))
+	if str(e.get("text", "")).contains("{a}"):
+		var bonuses := live_attack_bonuses(enemy)
+		if not bonuses.is_empty():
+			var total: int = enemy.attack_damage
+			var parts: Array[String] = []
+			for b in bonuses:
+				total += int(b[0])
+				parts.append("+%d %s" % [int(b[0]), str(b[1])])
+			out["now"] = "%d damage (%s)." % [total, ", ".join(parts)]
+	return out
+
+## What is adding to an enemy's attack damage right now: [[amount, why]].
+## (Wear Down, which takes away, shows in the Effects row.)
+static func live_attack_bonuses(enemy: Enemy) -> Array:
+	var out: Array = []
+	if enemy.strength > 0:
+		out.append([enemy.strength, "enraged strength"])
+	if enemy.pack_attack_bonus > 0:
+		out.append([enemy.pack_attack_bonus, "pack fury"])
+	if enemy.enemy_type == Enemy.EnemyType.WOLF and enemy._wolf_aura_active():
+		out.append([2, "pack aura"])
+	if enemy.enemy_type == Enemy.EnemyType.BUGBEAR and enemy.hits_taken == 0:
+		out.append([Enemy.BUGBEAR_FIRST_STRIKE, "first strike, ready"])
+	return out
 
 ## Swaps the number tokens for the enemy's real numbers.
 static func resolve(text: String, attack_damage: int, dmg_scale: float, move_squares: int) -> String:

@@ -177,7 +177,7 @@ func _build_tab_bar() -> void:
 		_hero_btns.append(hb)
 	add_child(hero_bar)
 
-	# The passive points to spend, right under the "PASSIVE TREE" title, in
+	# The passive points to spend, top centre (the Passives tab has no title), in
 	# the Stat Points' format (designer, 2026-11-14). Spent by clicking the
 	# circles, so it is a readout: it takes no clicks.
 	_passive_pts_btn = Button.new()
@@ -328,7 +328,7 @@ func _apply_styles() -> void:
 func _update_title() -> void:
 	match _current_tab:
 		Tab.SKILL_TREE:
-			title_label.text = "PASSIVE TREE"
+			title_label.text = ""   # the tab already says Passives (designer, 2026-12-09)
 		Tab.SPHERE_GRID:
 			title_label.text = "SPHERE GRID"
 	if _passive_pts_btn:
@@ -834,12 +834,8 @@ func _passive_tooltip(opt: SkillTreeData.SkillOption, lane: Dictionary, stage: i
 	var body := _passive_body(opt)
 	var lines: Array[String] = []
 	if not SkillTreeData.is_stage_unlocked(lanes, stage, player_stats):
-		var have := SkillTreeData.stage_points(lanes, stage - 1, player_stats)
-		var need := SkillTreeData.stage_unlock_cost(stage)
-		lines.append("%s — %s (LOCKED)" % [opt.name, lane["name"]])
-		lines.append("Opens with Stage %d once %d points sit in Stage %d, any archetype (%d/%d)." % [
-			stage + 1, need, stage, have, need])
-		lines.append("")
+		# The unlock rule rides in its own gold box (_locked_note), not here.
+		lines.append("%s — %s (locked)" % [opt.name, lane["name"]])
 		lines.append("First point: %s" % PassiveScaling.describe_at_rank(opt.passive_id, body, 1))
 		return "\n".join(lines)
 	if level <= 0:
@@ -858,6 +854,38 @@ func _passive_tooltip(opt: SkillTreeData.SkillOption, lane: Dictionary, stage: i
 	lines.append("")
 	lines.append("Click to invest 1 passive point.")
 	return "\n".join(lines)
+
+const _LEVEL_WORDS := ["one", "two", "three", "four", "five", "six"]
+
+## A locked passive's unlock rule, worded by the designer (2026-12-09); shown
+## in its own dark-gold box under the passive's tooltip.
+static func _locked_note(stage: int) -> String:
+	var prev: int = stage   # the stage before `stage`, counted from 1
+	var word: String = _LEVEL_WORDS[prev - 1] if prev >= 1 and prev <= _LEVEL_WORDS.size() else str(prev)
+	return "Unlock once a total of %d points are accumulated and invested in all level %s passives combined." % [
+		SkillTreeData.stage_unlock_cost(stage), word]
+
+## The passive's art clipped to a disc, so its square corners stay inside the
+## circle (designer, 2026-12-09).
+const _ROUND_ICON_SHADER := """
+shader_type canvas_item;
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	float d = length(UV - vec2(0.5));
+	float edge = fwidth(d);
+	c.a *= 1.0 - smoothstep(0.5 - edge, 0.5, d);
+	COLOR = c * COLOR;
+}
+"""
+static var _round_icon_mat: ShaderMaterial = null
+
+static func _round_icon_material() -> ShaderMaterial:
+	if _round_icon_mat == null:
+		var sh := Shader.new()
+		sh.code = _ROUND_ICON_SHADER
+		_round_icon_mat = ShaderMaterial.new()
+		_round_icon_mat.shader = sh
+	return _round_icon_mat
 
 ## One passive's circle and its "x / 15" readout. `node_size` and
 ## `count_font` let the painted board draw it at the board's scale; the lane
@@ -909,15 +937,27 @@ func _build_passive_node(lane: Dictionary, stage: int, lanes: Array, node_size: 
 	btn.tooltip_icon = art
 	btn.tooltip_accent = lane_color
 	if art != null:
-		btn.icon = art
-		btn.expand_icon = true
-		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		btn.add_theme_constant_override("icon_max_width", int(node_size * (NODE_SIZE - 14.0) / NODE_SIZE))
+		# A disc of the art inside the ring (not the button's square icon,
+		# whose corners poked out past the circle).
+		var pic := TextureRect.new()
+		pic.name = "PassiveIcon"
+		pic.texture = art
+		pic.material = _round_icon_material()
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_SCALE
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var inset: float = 3.0 + node_size * 0.06   # inside the 3 px ring
+		pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+		pic.offset_left = inset
+		pic.offset_top = inset
+		pic.offset_right = -inset
+		pic.offset_bottom = -inset
+		btn.add_child(pic)
 		btn.text = ""
 		if not stage_unlocked:
-			btn.self_modulate = Color(0.45, 0.45, 0.5, 0.75)
+			pic.modulate = Color(0.45, 0.45, 0.5, 0.75)
 		elif level <= 0:
-			btn.self_modulate = Color(0.72, 0.72, 0.78)
+			pic.modulate = Color(0.72, 0.72, 0.78)
 	else:
 		var initials := ""
 		for word in opt.name.split(" ", false):
@@ -932,6 +972,8 @@ func _build_passive_node(lane: Dictionary, stage: int, lanes: Array, node_size: 
 	btn.add_theme_font_size_override("font_size", 16)
 	btn.add_theme_color_override("font_color", lane_color if stage_unlocked else COLOR_DIM)
 	btn.tooltip_text = _passive_tooltip(opt, lane, stage, lanes)
+	if not stage_unlocked:
+		btn.tooltip_note = _locked_note(stage)
 
 	btn.pressed.connect(_on_passive_node_pressed.bind(opt.passive_id, stage))
 	box.add_child(btn)

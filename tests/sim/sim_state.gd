@@ -432,7 +432,7 @@ func refresh() -> void:
 			"school": Card.CardSchool.keys()[c.school],
 			"burden_plays": c.burden_plays if c.has_burden else 0,
 			# A Power (or auto-maintain) card stays in play, holding this much mana.
-			"maintain_cost": c.maintain_cost if (c.card_type == Card.CardType.POWER or c.auto_maintain) else 0,
+			"maintain_cost": c.maintain_cost if c.auto_maintain else 0,
 			# Maul's Sabre's red slot: playing the card discards this many.
 			"slot_discard": int(c.slotted_in_item.get_slot_effect(c).get("discard", 0)) if (c.slotted_in_item and c.slotted_in_item.slot_colors.size() > 0) else 0,
 			"range": c.get_effective_range(),

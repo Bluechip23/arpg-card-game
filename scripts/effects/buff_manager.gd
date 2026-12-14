@@ -707,7 +707,9 @@ func get_keen_crit_chance() -> int:
 		total += maxi(1, rolls.value)
 	return total
 
-func roll_crit(base_crit_chance: int = 0) -> bool:
+## The whole crit chance (percent) for the next roll. `as_attack` /
+## `as_offensive`: -1 reads the armed pre-attack flags, 0/1 overrides them.
+func crit_chance(base_crit_chance: int = 0, as_attack: int = -1, as_offensive: int = -1) -> float:
 	# Include the character's innate base crit chance (default 5%)
 	var innate_crit = 0
 	if owner_stats and "base_crit_chance" in owner_stats:
@@ -729,12 +731,12 @@ func roll_crit(base_crit_chance: int = 0) -> bool:
 	# Exposed Blind Spot: one-time crit bonus from being struck — spent on the
 	# next ATTACK roll only (a spell's roll neither gains nor spends it).
 	var ebs_crit: float = 0.0
-	if owner_stats and "st_exposed_blind_spot_crit" in owner_stats and owner_stats.st_pre_attack_is_attack:
+	if owner_stats and "st_exposed_blind_spot_crit" in owner_stats and (owner_stats.st_pre_attack_is_attack if as_attack < 0 else as_attack == 1):
 		ebs_crit = float(owner_stats.st_exposed_blind_spot_crit)
 	# Redemption (Brad): armed by a heal he performed, spent on this roll —
 	# its own number on top of any Keen, never merged into it.
 	var rd_crit = 0
-	if owner_stats and "st_redemption_crit" in owner_stats and owner_stats.st_pre_attack_is_offensive:
+	if owner_stats and "st_redemption_crit" in owner_stats and (owner_stats.st_pre_attack_is_offensive if as_offensive < 0 else as_offensive == 1):
 		rd_crit = owner_stats.st_redemption_crit
 	# Tactician's Eye (WIS keystone): crit chance scaling with cards in hand.
 	var hand_crit = 0
@@ -744,12 +746,40 @@ func roll_crit(base_crit_chance: int = 0) -> bool:
 	# Scouted (Stephen): the scouted ATTACK auto-crits (armed for attacks only).
 	if owner_stats and "st_scouted_crit_active" in owner_stats and owner_stats.st_scouted_crit_active:
 		total_chance += 100.0
+	return total_chance
+
+## The next crit roll (0..100), drawn ahead of the hit so the damage preview
+## can say whether the coming hit crits (the d20 over the enemy). -1 = not
+## drawn yet. roll_crit spends it, so the preview and the hit always agree.
+var _next_crit_roll: float = -1.0
+
+func peek_crit_roll() -> float:
+	if _next_crit_roll < 0.0:
+		_next_crit_roll = randf() * 100.0
+	return _next_crit_roll
+
+## Whether the next roll_crit would crit for a card of this shape, spending
+## nothing. `is_attack` / `is_offensive` stand in for the pre-attack flags a
+## played card arms (Exposed Blind Spot, Redemption) before it rolls.
+func will_crit(base_crit_chance: int = 0, is_attack: bool = true, is_offensive: bool = true) -> bool:
+	var chance := crit_chance(base_crit_chance, 1 if is_attack else 0, 1 if is_offensive else 0)
+	return chance > 0.0 and peek_crit_roll() < chance
+
+func roll_crit(base_crit_chance: int = 0) -> bool:
+	var total_chance: float = crit_chance(base_crit_chance)
+	var ebs_crit: float = 0.0
+	if owner_stats and "st_exposed_blind_spot_crit" in owner_stats and owner_stats.st_pre_attack_is_attack:
+		ebs_crit = float(owner_stats.st_exposed_blind_spot_crit)
+	var rd_crit = 0
+	if owner_stats and "st_redemption_crit" in owner_stats and owner_stats.st_pre_attack_is_offensive:
+		rd_crit = owner_stats.st_redemption_crit
 	if total_chance <= 0.0:
 		return false
 
 	# A continuous roll so fractional sources (Exposed Blind Spot's 1.25%/card)
 	# count exactly as written.
-	var roll: float = randf() * 100.0
+	var roll: float = peek_crit_roll()
+	_next_crit_roll = -1.0
 	var is_crit = roll < total_chance
 
 	# Consume Exposed Blind Spot bonus after an attack's roll (win or lose)

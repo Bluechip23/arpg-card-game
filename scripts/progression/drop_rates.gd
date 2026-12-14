@@ -79,16 +79,15 @@ const ENEMY_ITEM_WEIGHTS := {
 
 # ---- Card drops ---------------------------------------------------------------
 # A card drop rolls its TYPE first — the sheet's type column: attacks and
-# utility cards are the bread and butter, defenses next, powers, reactions
+# utility cards are the bread and butter, defenses next, reactions
 # and enchantments the rare finds — then its rarity within that type
 # (CARD_WEIGHTS for chests and packs, the loot tier's row for kills), then a
 # card of that type and rarity. All cards are obtainable through play; the
 # Basic tier holds only tokens and status cards now, so it never drops.
 const CARD_TYPE_WEIGHTS := {
 	Card.CardType.ATTACK: 32,
-	Card.CardType.UTILITY: 30,
+	Card.CardType.UTILITY: 37,  # took the old Power share: those cards are utility now
 	Card.CardType.DEFENSE: 20,
-	Card.CardType.POWER: 7,
 	Card.CardType.REACTION: 7,
 	Card.CardType.ENCHANTMENT: 4,
 }
