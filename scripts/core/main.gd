@@ -2803,8 +2803,10 @@ func _execute_basic_attack(target: Enemy, free: bool = false) -> void:
 	var reach := _basic_attack_reach()
 	var tiles := _get_distance_to_target(target)
 	if tiles > reach:
-		if reach > 1:
+		if _basic_attack_is_ranged():
 			add_battle_log("Out of range! %s is %d tiles away (bow reaches %d)" % [target.enemy_name, tiles, reach], Color(1.0, 0.4, 0.4))
+		elif reach > 1:
+			add_battle_log("Out of melee range! %s is %d tiles away (Reach: %d)" % [target.enemy_name, tiles, reach], Color(1.0, 0.4, 0.4))
 		else:
 			add_battle_log("Out of melee range! %s is %d tiles away (need adjacent)" % [target.enemy_name, tiles], Color(1.0, 0.4, 0.4))
 		print("[MAIN] Basic Attack - %s out of reach (%d > %d)" % [target.enemy_name, tiles, reach])
@@ -8915,7 +8917,7 @@ func _basic_attack_armor_shred(target) -> void:
 	var stats := player.get_stats() if player else null
 	if not stats or stats.equipment_armor_shred <= 0 or target == null or not is_instance_valid(target):
 		return
-	if _basic_attack_reach() > 1:
+	if _basic_attack_is_ranged():
 		return  # a bow's shot is not a melee attack
 	if "current_armor" in target and target.current_armor > 0:
 		target.current_armor = max(0, target.current_armor - stats.equipment_armor_shred)
@@ -8923,10 +8925,20 @@ func _basic_attack_armor_shred(target) -> void:
 			target._update_armor_bar()
 		print("[MAIN] Armor Chopper: auto attack shredded %d armor" % stats.equipment_armor_shred)
 
-## Auto attack reach in tiles: 1 in melee, 5 with a bow.
+## Auto attack reach in tiles: 5 with a bow; in melee the next tile, plus
+## Reach from equipment (the Spartan Spear with a shield: +1) — the auto
+## attack is a melee attack like the cards, which already read it
+## (designer, 2026-12-14: Reach on items did not reach the auto attack).
 func _basic_attack_reach() -> int:
+	if _basic_attack_is_ranged():
+		return 5
+	var st := player.get_stats() if player else null
+	return 1 + (int(st.equipment_melee_reach) if st else 0)
+
+## A bow's shot, not a melee swing.
+func _basic_attack_is_ranged() -> bool:
 	var inv := player.get_inventory() if player else null
-	return 5 if inv and inv.holds_ranged_weapon() else 1
+	return inv != null and inv.holds_ranged_weapon()
 
 ## Auto attack tempo: 5, plus the Attack card's ranged penalty with a bow.
 func _basic_attack_tempo() -> int:
@@ -8957,7 +8969,8 @@ func _update_attack_button_text() -> void:
 		if _attack_button:
 			var reach := _basic_attack_reach()
 			_attack_button.tooltip_text = "Auto attack [~]: %d base + STR modifier damage. Costs %d tempo. Press ~ or click, then click an enemy within %s." % [
-				PlayerStats.BASIC_ATTACK_BASE_DAMAGE, base_tempo, "melee range" if reach == 1 else "%d tiles (bow)" % reach]
+				PlayerStats.BASIC_ATTACK_BASE_DAMAGE, base_tempo,
+				("%d tiles (bow)" % reach) if _basic_attack_is_ranged() else ("melee range" if reach == 1 else "%d tiles (Reach)" % reach)]
 
 		# Glow red when the dex proc is active (next attack benefits from it):
 		# the stone face under a hot red cast.
