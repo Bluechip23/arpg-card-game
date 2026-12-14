@@ -350,6 +350,24 @@ func _on_card_entry_hovered(card: Card, entry: Control) -> void:
 	name_lbl.add_theme_color_override("font_color", EmeraldTheme.GOLD)
 	vbox.add_child(name_lbl)
 
+	# What grants a card that is made rather than found (an item, a card, a
+	# passive, an enemy), right under its name (designer, 2026-12-14).
+	var from: Array = CardSources.sources(card.card_id)
+	if not from.is_empty():
+		var src_lbl := Label.new()
+		src_lbl.name = "GrantedBy"
+		src_lbl.text = "Granted by: " + ", ".join(from)
+		src_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		src_lbl.custom_minimum_size = Vector2(290, 0)
+		src_lbl.add_theme_font_size_override("font_size", 13)
+		src_lbl.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
+		vbox.add_child(src_lbl)
+
+	# The type and the rarity on one row (designer, 2026-12-14).
+	var type_row := HBoxContainer.new()
+	type_row.name = "TypeRarityRow"
+	type_row.add_theme_constant_override("separation", 10)
+	vbox.add_child(type_row)
 	var type_lbl = Label.new()
 	type_lbl.text = card.card_type_name
 	type_lbl.add_theme_font_size_override("font_size", 13)
@@ -368,7 +386,13 @@ func _on_card_entry_hovered(card: Card, entry: Control) -> void:
 			type_lbl.add_theme_color_override("font_color", Color(0.2, 0.9, 0.8))
 		Card.CardType.UNPLAYABLE:
 			type_lbl.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
-	vbox.add_child(type_lbl)
+	type_row.add_child(type_lbl)
+	var rarity_lbl = Label.new()
+	rarity_lbl.name = "Rarity"
+	rarity_lbl.text = card.get_rarity_name()
+	rarity_lbl.add_theme_font_size_override("font_size", 13)
+	rarity_lbl.add_theme_color_override("font_color", card.get_rarity_color())
+	type_row.add_child(rarity_lbl)
 
 	var cost_lbl = Label.new()
 	if card.maintain_cost > 0:
@@ -378,12 +402,6 @@ func _on_card_entry_hovered(card: Card, entry: Control) -> void:
 	cost_lbl.add_theme_font_size_override("font_size", 13)
 	cost_lbl.add_theme_color_override("font_color", EmeraldTheme.TEXT_DIM)
 	vbox.add_child(cost_lbl)
-
-	var rarity_lbl = Label.new()
-	rarity_lbl.text = "Rarity: %s" % card.get_rarity_name()
-	rarity_lbl.add_theme_font_size_override("font_size", 13)
-	rarity_lbl.add_theme_color_override("font_color", card.get_rarity_color())
-	vbox.add_child(rarity_lbl)
 
 	if card.damage > 0:
 		var dmg_lbl = Label.new()
@@ -440,27 +458,6 @@ func _on_card_entry_hovered(card: Card, entry: Control) -> void:
 		maintain_lbl.add_theme_font_size_override("font_size", 13)
 		maintain_lbl.add_theme_color_override("font_color", Color(0.8, 0.5, 1.0))
 		vbox.add_child(maintain_lbl)
-
-	# Where the card comes from, when it is made rather than found (an item,
-	# a passive, another card, an enemy): CardSources.
-	var from: Array = CardSources.sources(card.card_id)
-	if not from.is_empty():
-		vbox.add_child(HSeparator.new())
-		var from_hdr := Label.new()
-		from_hdr.name = "SourceHeader"
-		from_hdr.text = "How to get it:"
-		from_hdr.add_theme_font_size_override("font_size", 13)
-		from_hdr.add_theme_color_override("font_color", EmeraldTheme.GOLD)
-		vbox.add_child(from_hdr)
-		for line in from:
-			var src_lbl := Label.new()
-			src_lbl.name = "SourceLine"
-			src_lbl.text = "• " + str(line)
-			src_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			src_lbl.custom_minimum_size = Vector2(290, 0)
-			src_lbl.add_theme_font_size_override("font_size", 13)
-			src_lbl.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
-			vbox.add_child(src_lbl)
 
 	var sep = HSeparator.new()
 	vbox.add_child(sep)
