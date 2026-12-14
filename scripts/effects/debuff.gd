@@ -26,7 +26,7 @@ const POISON_HEAL_CUT := 0.25
 ## one it takes its stacks / 2 (rounded down) in damage and sheds
 ## COLD_SHED_PER_OFFENSE stacks. Nothing else wears Cold off: no timer, no thaw.
 const COLD_STACKS_PER_TEMPO := 10
-const COLD_SHED_PER_OFFENSE := 10
+const COLD_SHED_PER_OFFENSE := 15   # designer, 2026-12-14 (was 10)
 
 ## The extra tempo `stacks` of Cold put on an offensive ability.
 static func cold_tempo_tax(stacks: int) -> int:
@@ -235,7 +235,7 @@ func _set_name_and_description() -> void:
 			description = "Armor decays an extra 2 per cycle (%s)" % _stacks_left_text()
 		DebuffType.COLD:
 			debuff_name = "Cold"
-			description = "Offensive cards cost +%d tempo (1 per 10 Cold). Playing one deals you %d damage (half your Cold) and sheds 10 Cold" % [cold_tempo_tax(value), cold_offense_damage(value)]
+			description = "Offensive cards cost +%d tempo (1 per 10 Cold). Playing one deals you %d damage (half your Cold) and sheds %d Cold" % [cold_tempo_tax(value), cold_offense_damage(value), COLD_SHED_PER_OFFENSE]
 		DebuffType.BLIND:
 			debuff_name = "Blind"
 			description = "%d%% chance for your attacks to miss: attack cards, the auto attack and Flash Cut (%s)" % [BLIND_MISS, _stacks_left_text()]

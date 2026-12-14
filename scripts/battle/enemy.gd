@@ -204,7 +204,7 @@ var is_silenced: bool = false  # Cannot cast spells/ranged special attacks when 
 var silenced_tempo: int = 0    # Remaining tempo cycles for silence
 var choke_dot_stacks: int = 0  # Choke: take choke_dot_damage per stack at the next cycle, then clear
 var choke_dot_damage: int = 3  # Set at cast (Choke sets a flat 2)
-var cold_stacks: int = 0       # Cold: +1 tempo on offensive actions per 10 stacks; performing one deals it stacks / 2 and sheds 10 (Debuff's Cold notes). No freeze at 5, no thaw
+var cold_stacks: int = 0       # Cold: +1 tempo on offensive actions per 10 stacks; performing one deals it stacks / 2 and sheds 15 (Debuff's Cold notes). No freeze at 5, no thaw
 const COLD_THAW_PER_CYCLE := 3  # the old per-cycle thaw; unused since 2026-11-24
 var is_frozen: bool = false    # Cannot act when frozen
 var frozen_tempo: int = 0      # Remaining tempo for frozen
@@ -8404,7 +8404,7 @@ func get_effect_tooltip(eff_name: String) -> Dictionary:
 			desc = "Every 2 tempo: takes %d damage (Burn + 3, and 2 to armor), then 5 Burn is used up. Its resistances are lowered %s%%." % [Debuff.burn_tick_damage(burn_stacks), str(get_burn_resist_drop())]
 			remaining = "Stacks: %d" % burn_stacks
 		"Cold":
-			desc = "Its offensive abilities cost +%d tempo (1 per 10 Cold). Each one it performs deals it %d damage (half its Cold) and sheds 10 Cold." % [Debuff.cold_tempo_tax(cold_stacks), Debuff.cold_offense_damage(cold_stacks)]
+			desc = "Its offensive abilities cost +%d tempo (1 per 10 Cold). Each one it performs deals it %d damage (half its Cold) and sheds %d Cold." % [Debuff.cold_tempo_tax(cold_stacks), Debuff.cold_offense_damage(cold_stacks), Debuff.COLD_SHED_PER_OFFENSE]
 			remaining = "Stacks: %d" % cold_stacks
 		"Poison":
 			desc = "Every 2 tempo: takes %d damage, then loses 1 Poison. Its healing is reduced 25%%." % poison_stacks

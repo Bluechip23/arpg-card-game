@@ -9,7 +9,7 @@ extends SceneTree
 ##    behind Enemy.shock_ticks_damage (off since 2026-11-24) and the arc to
 ##    the nearest other enemy within 2 squares behind Enemy.shock_arcs.
 ##  - Cold: +1 tempo on offensive actions per 10 stacks; performing one deals
-##    half the stacks and sheds 10. No freeze, no thaw.
+##    half the stacks and sheds 15. No freeze, no thaw.
 ##  - Disarm, Root and Curse timers add; "disarm_attacks" is 5 tempo of
 ##    Disarm per stack.
 ##  - Wear Down lasts 2 enemy attacks, refreshed by every player hit.
@@ -276,7 +276,7 @@ func _test_shock_arc() -> void:
 	_free_all([a, far, p])
 
 func _test_cold_thaw() -> void:
-	print("--- Cold: +1 tempo per 10 on offensive actions; attacking deals half and sheds 10 ---")
+	print("--- Cold: +1 tempo per 10 on offensive actions; attacking deals half and sheds 15 ---")
 	var p := _unit(Vector2i(0, 0))
 	var e := _enemy(Enemy.EnemyType.MINION, Vector2i(5, 5))
 	e.apply_debuff("cold", 9)
@@ -291,11 +291,9 @@ func _test_cold_thaw() -> void:
 	_check(e._effective_cost(MOVE) == Enemy.windup_of(MOVE), "…a move costs what it did")
 	var hp: int = e.current_health
 	e._cold_offense()
-	_check(hp - e.current_health == 12 and e.cold_stacks == 15, "performing an attack: 12 damage (25 / 2), 10 shed (%d, %d left)" % [hp - e.current_health, e.cold_stacks])
+	_check(hp - e.current_health == 12 and e.cold_stacks == 10, "performing an attack: 12 damage (25 / 2), 15 shed (%d, %d left)" % [hp - e.current_health, e.cold_stacks])
 	e._cold_offense()
-	_check(hp - e.current_health == 12 + 7 and e.cold_stacks == 5, "again: 7 (15 / 2), 5 left")
-	e._cold_offense()
-	_check(hp - e.current_health == 12 + 7 + 2 and e.cold_stacks == 0 and not e.has_debuff_type("cold"), "the last 5: 2 damage and the Cold is shed")
+	_check(hp - e.current_health == 12 + 5 and e.cold_stacks == 0 and not e.has_debuff_type("cold"), "again: 5 (10 / 2) and the Cold is shed")
 	_check(Enemy.is_offensive_action("attack") and Enemy.is_offensive_action("fire_bolt"), "attacks and bolts are offensive")
 	_check(not Enemy.is_offensive_action("move") and not Enemy.is_offensive_action("treant_heal"), "moving and healing are not")
 	_free_all([e, p])
