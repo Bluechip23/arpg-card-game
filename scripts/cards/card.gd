@@ -1386,10 +1386,10 @@ static func get_keyword_definitions() -> Dictionary:
 		"skip": "Goes straight to the discard pile.",
 		"peak": "See the top card of your draw pile.",
 		"overcharge": "Triggers when you overflow.",
-		# Range / AOE
+		# Range (AOE is not a keyword — designer, 2026-12-14: the card says
+		# where it hits, and the target overlay shows it)
 		"melee": "Used at close range.",
 		"ranged": "Used at a distance. Base range 5.",
-		"aoe": "Hits an area.",
 		"reach": "+1 melee range.",
 		# Card-Item Slots
 		"enchant": "Slots a card into an item.",
@@ -1435,8 +1435,6 @@ func get_matching_keywords() -> Array:
 		_add_keyword_match(found_keys, matches, all_keywords, "high ground")
 	if is_ranged:
 		_add_keyword_match(found_keys, matches, all_keywords, "ranged")
-	if is_aoe:
-		_add_keyword_match(found_keys, matches, all_keywords, "aoe")
 	if glut_tempo > 0:
 		_add_keyword_match(found_keys, matches, all_keywords, "glut")
 	if delay_tempo > 0:
