@@ -6,7 +6,7 @@
 script = ExtResource("1_vwl3h")
 card_id = "anticipation"
 card_name = "Anticipation"
-description = "Gain 1 mana. Shuffle a Prepare into your deck."
+description = "Gain 10 mana. Shuffle a Prepare into your deck."
 card_type = 2
 card_type_name = "Utility"
 mana_cost = 0

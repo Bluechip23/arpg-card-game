@@ -6,7 +6,7 @@
 script = ExtResource("1_6cbje")
 card_id = "specific_strike"
 card_name = "Specific Strike"
-description = "Deal 13 damage. Costs +1m/+1t for each other card in your hand."
+description = "Deal 13 damage. Costs +10m/+1t for each other card in your hand."
 mana_cost = 20
 damage = 13
 tempo_cost = 2

@@ -94,7 +94,7 @@ Costs are the code's raw numbers (the sheet writes mana in tens). Range is the b
   - Card text: Deal 6 damage and apply 1 Weaken. Range 4.
   - Code: execute() branch 'cinquedea': _execute_slash (base 6 + STR physical pipeline, Strengthen, crit, thorns callback) on the chosen enemy, then target.apply_debuff('weaken', 1). is_ranged with range_modifier -1 -> get_effective_range() = 4. 10 mana, 0 tempo. (A second, flat path exists when it is fired from the manifest zone: main.gd:13089 deals a flat 6 + 1 Weaken to the nearest enemy within 4 cells.)
 - **Consecutive Snap** (`consecutive_snap`) — Common · 30 mana, 3 tempo · range 3 · targets enemy · slots: Fist · sheet: Attack, ranged 3
-  - Card text: 3 damage. Sticky 3. Each reuse: +9 damage, -1m/-1t cost.
+  - Card text: 3 damage. Sticky 3. Each reuse: +9 damage, -10m/-1t cost.
   - Code: execute() -> _execute_consecutive_snap (card.gd ~3681): damage = 3 + bonus + 9*snap_uses_at_play (uses completed before this play, set in DeckManager.play_card), STR-scaled, + Strengthen, crit roll, take_damage. Afterwards mana_cost = max(0, 30 - 10*uses) and tempo_cost = max(0, 3 - uses). sticky=3: DeckManager.play_card returns it to hand until 3 uses; draw_card resets uses and restores 30m/3t. Ranged 5-2 = 3.
 - **Crack of Mintaka** (`crack_of_mintaka`) — Mythic · 30 mana, 4 tempo · range melee · targets enemy · slots: deck only · not on the sheet (item kit / token)
   - Card text: Discard any number of cards, then deal 10 damage to an enemy within that many squares, with +3% crit damage per card discarded.
@@ -183,7 +183,7 @@ Costs are the code's raw numbers (the sheet writes mana in tens). Range is the b
   - Card text: Apply 2 Vulnerable and 2 Weaken to an enemy.
   - Code: execute() 'm_for_mini' (card.gd:1711): target.apply_debuff('vulnerable', 2) and apply_debuff('weaken', 2). No damage. Melee (is_ranged false), enemy target.
 - **Mana Surge** (`mana_surge`) — Common · 0 mana, 2 tempo · range 10 · targets enemy · slots: Wand / Hammer · not on the sheet (item kit / token)
-  - Card text: Deal 5 damage, gain 1 mana. Erased after play.
+  - Card text: Deal 5 damage, gain 10 mana. Erased after play.
   - Code: Generated only: Jeremy's Mana Surge passive (progression_triggers, 100 mana spent within its window) calls Card.create_mana_surge(damage), the damage scaling with the passive's rank (4..18) and written into the description. execute() -> _execute_mana_surge: _roll_hit_damage(base_damage, spell) — INT-scaled, Strengthen, crit — to the target, then gain_mana(10). erase_on_play. Ranged 5+5 = 10, spell school, 0 mana / 2 tempo.
 - **Mixed Bag** (`mixed_bag`) — Common · 10 mana, 1 tempo · range 8 · targets enemy · slots: Arrow · not on the sheet (item kit / token)
   - Card text: Shoot a standard arrow.
@@ -252,7 +252,7 @@ Costs are the code's raw numbers (the sheet writes mana in tens). Range is the b
   - Card text: Deal 3 damage. Subtract 2 tempo from 2 random cards in your hand. In 15 tempo, add 2 tempo to two random cards in your hand.
   - Code: execute() -> _execute_slash with school SPELL: 3 base spell-scaled damage, single target. main 'spark': _adjust_random_hand_tempo(deck, 2, -2) now and schedule_delayed_effect(15, _spark_delayed) adding +2 tempo to 2 random hand cards. is_ranged, range_modifier -2 -> range 3. 10 mana, 3 tempo.
 - **Specific Strike** (`specific_strike`) — Common · 20 mana, 2 tempo · range melee · targets enemy · slots: Dagger / Sword · sheet: Attack, melee
-  - Card text: Deal 13 damage. Costs +1m/+1t for each other card in your hand.
+  - Card text: Deal 13 damage. Costs +10m/+1t for each other card in your hand.
   - Code: execute() branch groups it with heavy_swing -> _execute_slash: 13 base STR-scaled + Strengthen + crit. DeckManager.play_card (~527) adds 10 mana per other card in hand; main.gd ~8278 adds 1 tempo per other card in hand. Melee, base 20 mana/2 tempo.
 - **Spirit Arrow** (`spirit_arrow`) — Common · 30 mana, 5 tempo · range 5 · targets point · slots: Wand / Staff / Arrow · sheet: Offensive, ranged, 5 (was Attack; designer 2026-11-16: plain Offensive — is_attack() is false, so attack procs, Disarm, Strengthen and attack life steal pass it by)
   - Card text: Deal 8 damage. Arrow shoots through all enemies and obstructions in a direct line.
@@ -411,7 +411,7 @@ Costs are the code's raw numbers (the sheet writes mana in tens). Range is the b
   - Card text: Decrease the tempo of two cards in the target's hand by 3. In 5 tempo, increase a random card's tempo by 3 and another by 2.
   - Code: execute() branch is `pass`; main._apply_card_world_effects 'adrenaline_shot' picks the target ally's deck (_deck_for_player, own deck if self/solo), calls _adjust_random_hand_tempo(deck, 2, -3) (two random hand cards get +3 temp_hand_tempo_reduction, i.e. -3 tempo while in hand), then schedule_delayed_effect(5, _adrenaline_delayed) which after 5 tempo shuffles that hand and gives the first card +3 tempo and a different second card +2 (just the +3 when one card is held). Ranged, range 5, targets ally.
 - **Anticipation** (`anticipation`) — Rare · 0 mana, 0 tempo · range melee · targets self · slots: Fist / Pocket · sheet: Utility, self
-  - Card text: Gain 1 mana. Shuffle a Prepare into your deck.
+  - Card text: Gain 10 mana. Shuffle a Prepare into your deck.
   - Code: execute() -> _execute_anticipation (card.gd ~5574): player_stats.gain_mana(10) and deck_manager.add_card_to_deck_from_id('prepare'), which shuffles a Prepare into the DRAW pile (subject to the deck copy limit via can_add_copy). Self-target, 0 mana/0 tempo.
 - **Armor Break** (`armor_break`) — Common · 30 mana, 4 tempo · range melee · targets self · slots: Hammer · sheet: Attack, melee
   - Card text: Next attack deals double damage to armor only. Does nothing to unarmored enemies.
@@ -432,7 +432,7 @@ Costs are the code's raw numbers (the sheet writes mana in tens). Range is the b
   - Card text: Teleport to a point up to 7 spaces away.
   - Code: execute() -> _execute_blink only prints. The click handler now range-checks Blink: a tile farther than get_effective_range() (is_ranged with range_modifier 2 -> 7) cells from the player is refused with an 'Out of range' log. main._apply_card_world_effects 'blink' snaps the mouse position to the grid and, unless the cell is in player.blocked_tiles, calls player.blink_to(pos) and fires the displacement skill-tree trigger. Re-audit: no longer a spell (sheet) — Silence does not block it; a blink completes a move (fog, zones, melee-range edges refresh).
 - **Bloodlust** (`bloodlust`) — Rare · 0 mana, 5 tempo · range melee · targets self · slots: Axe · sheet: Utility, self
-  - Card text: Apply 3 Vulnerable to self. Gain 3 mana. Gain 3 Strengthen for 20 tempo.
+  - Card text: Apply 3 Vulnerable to self. Gain 30 mana. Gain 3 Strengthen for 20 tempo.
   - Code: execute() -> _execute_bloodlust: applies Debuff VULNERABLE value 3 to the player's own debuff manager (each hit taken +30% damage, consumes 1 stack), gains 30 mana via player_stats.gain_mana(30), and applies Buff.create_strengthen_timed(3, 20): +3 damage on every attack for 20 tempo (a clock, not charges; meeting a charge-based Strengthen, the values add and the clock wins). Self target, 0 mana, 5 tempo. No main.gd handling.
 - **Bottomless Quiver** (`bottomless_quiver`) — Legendary · 40 mana, 4 tempo · range melee · targets self · slots: Arrow · sheet: Utility
   - Card text: Manifest 5: overflowing attack cards are manifested and can be played at full cost. Non-attack overflow cards are discarded. Every overflowed card spends a charge.
@@ -485,7 +485,7 @@ Costs are the code's raw numbers (the sheet writes mana in tens). Range is the b
   - Card text: Next 3 ranged attacks create a free 0-cost Quick Arrow (4 damage) in your hand.
   - Code: execute() -> _execute_enchanted_quiver sets buff_mgr.enchanted_quiver_charges = 3. In main.gd after each card play (line ~8720), if charges > 0 and the played card was a ranged ATTACK (is_ranged and card_type == ATTACK) a Quick Arrow (0 mana, 2 tempo, 4 damage, ranged 5) is appended to the hand and one charge is spent. 40 mana / 5 tempo.
 - **Energy** (`gain_mana`) — Common · 0 mana, 1 tempo · range melee · targets self · slots: Gem · sheet: Utility, self
-  - Card text: Gain 2 mana
+  - Card text: Gain 20 mana
   - Code: execute() -> _execute_gain_mana: player_stats.gain_mana(20) (2 mana as the card counts it). Self target, 0 mana / 1 tempo.
 - **Escape and Bewilder** (`escape_and_bewilder`) — Legendary · 50 mana, 2 tempo · range melee · targets point · slots: deck only · not on the sheet (item kit / token)
   - Card text: Blink up to 5 spaces. Enemies within 3 of the space you left are stunned for 3 tempo.
@@ -497,7 +497,7 @@ Costs are the code's raw numbers (the sheet writes mana in tens). Range is the b
   - Card text: Maintain: gain 6 max unerring armor.
   - Code: UTILITY with maintain_cost=20 and auto_maintain=true, so play_card maintains it (reserves 20 mana). _execute_forever_armor: player_stats.set_maintained_unerring_cap(6); main._sync_maintained_passives re-applies 6 while maintained and 0 once it leaves the pile. Self.
 - **Friendship** (`friendship`) — Common · 30 mana, 0 tempo · range 5 · targets ally · slots: Staff / Wand / Gem / Sword · sheet: Utility, spell, range 5
-  - Card text: Choose two allies (you may be one). For 5 tempo, when one heals, they both heal. When one takes damage, they split it. The first ally within range 5, the second within range 10.
+  - Card text: Choose two allies. For 5 tempo, when one heals, they both heal. When one takes damage, they split it. The first ally within range 5, the second within range 10.
   - Code: execute() branch is 'pass'. Clicking an ally (or yourself) within range 5 makes it the first; main then opens _show_choice_picker listing every other ally in _all_allies() (players and dojo practice allies, 'You' included) within FRIENDSHIP_SECOND_RANGE = 10 cells and stores the pick in card.picked_ally (logs 'needs a second ally within 10' if there is none). main._apply_card_world_effects 'friendship' calls _link_friendship(first, second) (replacing any existing pair; falls back to P1<->P2 in co-op with no pick), which cross-sets friendship_partner on both PlayerStats and schedules _unlink after FRIENDSHIP_TEMPO=5 tempo. PlayerStats.heal echoes the full heal to the partner; PlayerStats.take_damage sends floor(amount/2) to the partner and keeps the rest. Ranged, range 5, ally target.
   - **Mismatch:** damage split is 'partner takes floor(half), you keep the rest' and only when amount > 1 — 1-damage hits are not split (minor).
 - **From the Ashes** (`from_the_ashes`) — Mythic · 80 mana, 2 tempo · range melee · targets self · slots: deck only · not on the sheet (item kit / token)
@@ -528,7 +528,7 @@ Costs are the code's raw numbers (the sheet writes mana in tens). Range is the b
   - Card text: Heal an ally within 5 squares for 5.
   - Code: execute() 'healing_tonic' -> _execute_heal_with_poison_check: heal(5) on the effect stats (deck_manager.play_card passes the targeted ally's PlayerStats when target is another Player, else self). is_ranged -> range 5; POCKET keyword, 0 mana, 0 tempo.
 - **Healthy Habit** (`healthy_habit`) — Common · 20 mana, 3 tempo · range melee · targets self · slots: Pocket / Sword · sheet: Utility, self
-  - Card text: Draw 2 cards. Gain 2 mana. Burden.
+  - Card text: Draw 2 cards. Gain 20 mana. Burden.
   - Code: execute() -> _execute_healthy_habit: deck_manager.draw_card() twice and player_stats.gain_mana(20). Factory sets has_burden=true so Card.get_burden_tempo_cost adds burden_plays to its tempo cost on each play (DeckManager increments burden_plays). Self, melee.
 - **Heavy Greedy Cheese** (`heavy_greedy_cheese`) — Basic · 100 mana, 5 tempo · range melee · targets self · slots: deck only · not on the sheet (status card, 2026-10-21)
   - Card text: While in your hand, every other card in your hand costs +100 mana and +2 tempo.
@@ -560,7 +560,7 @@ Costs are the code's raw numbers (the sheet writes mana in tens). Range is the b
   - Card text: Heal for the amount of damage done by the next card you play that deals damage.
   - Code: execute() -> _execute_life_steal applies a 1-charge LIFE_STEAL buff (value 0 = full damage). Designer, 2026-11-19: any card that deals damage spends it, attacks and spells alike — main sums every hit the played card lands on enemies (health and armor, Enemy.last_hit_total, while Card.play_scope_open) and main._settle_life_steal heals that total at the play's end (Fan of Knives' after-play knives settle on their own). A play that deals no damage leaves it armed.
 - **Life Swap** (`life_swap`) — Mythic · 40 mana, 4 tempo · range melee · targets enemy · slots: Wand / Staff / Axe · sheet: Utility, self
-  - Card text: Exchange HP and mana pools (1 mana = 1 HP), then deal damage equal to the HP lost to an enemy you choose in melee range.
+  - Card text: Exchange HP and mana pools (10 mana = 1 HP), then deal damage equal to the HP lost to an enemy you choose in melee range.
   - Code: execute() -> _execute_life_swap: new_health = clamp(floor(raw mana/10), 1, max_health) (1 mana as the card counts it = 1 HP); new_mana = min(old_health*10, max_mana); sets both; then deals (old_health - new_health) raw damage (no stat scaling, physical) to the clicked enemy if positive. target_types ['enemy'] so an adjacent enemy must be clicked (melee). 40 mana / 4 tempo. Ruling: a Utility cast on yourself; the HP the swap cost is dealt to an enemy YOU CHOOSE in melee range (one candidate hits at once, several arm a click; none, no damage).
   - **Mismatch:** Description does not mention that the swap can never drop HP below 1 or exceed max pools (code clamps both).
 - **Loaded Die** (`loaded_die`) — Common · 10 mana, 1 tempo · range melee · targets self · slots: Fist / Gem · sheet: Utility, self, spell
@@ -618,7 +618,7 @@ Costs are the code's raw numbers (the sheet writes mana in tens). Range is the b
   - Card text: Draw 3 cards. Erase: 1
   - Code: _execute_prepare: draws 3 cards. erase_tempo=1: erase_tempo_remaining ticks -5 at the next tempo tick while in hand, so it is erased if not played before then. Self, 30 mana, 0 tempo.
 - **Provider** (`provider`) — Rare · 10 mana, 1 tempo · range 7 · targets ally · slots: Crown / Wand · sheet: Utility, ally, spell, ranged 7
-  - Card text: Heal an ally 6 health and give them 1 mana. Burden.
+  - Card text: Heal an ally 6 health and give them 10 mana. Burden.
   - Code: execute() -> _execute_provider: player_stats.heal(6) and gain_mana(10) (1 mana as the card counts it) on the effect stats (the targeted Player ally's stats via execute_deferred_card routing). has_burden=true (+1 tempo per prior play). Ranged 5+2 = 7, ally target, spell.
 - **Purge Wrath** (`purge_wrath`) — Legendary · 55 mana, 8 tempo · range melee · targets self · slots: deck only · not on the sheet (item kit / token)
   - Card text: Your next attack deals bonus damage equal to your Wrath as a percent, on top of the flat Wrath bonus. Wrath resets to 0.
@@ -703,7 +703,7 @@ Costs are the code's raw numbers (the sheet writes mana in tens). Range is the b
   - **Mismatch:** Minor: execute() has no branch for this id (default print only); effect is fully in main.
   - **Mismatch:** Minor: the Regen buff lasts 15 tempo (not tied to the taunt's 5); description gives no duration.
 - **Try This!** (`try_this`) — Common · 30 mana, 4 tempo · range 8 · targets ally · slots: Fist / Sword · sheet: Utility, ally, ranged 8
-  - Card text: Ally +3 mana pool, +2 hand size for 10 tempo. 10% chance reverse.
+  - Card text: Ally +30 mana pool, +2 hand size for 10 tempo. 10% chance reverse.
   - Code: execute() branch is 'pass'; main._apply_card_world_effects 'try_this': target ally (or self) stats; uses the pre-rolled 10% outcome; on success max_mana += 30 (3 mana as the card counts it) and adjust_temp_hand(+2), reverted after 10 tempo by _try_this_revert; on backfire max_mana -= 30 (floored at 10) and hand -2, also restored after 10 tempo. Ranged 5+3 = 8, ally target. 30 mana / 4 tempo.
 - **Understanding** (`understanding`) — Common · 50 mana, 1 tempo · range melee · targets self · slots: Spear / Dagger · sheet: Utility, self
   - Card text: After a 10 tempo delay, your next damaging card auto-crits.
@@ -837,7 +837,7 @@ Costs are the code's raw numbers (the sheet writes mana in tens). Range is the b
   - Card text: Gain +3 block from cards and effects while this is in your hand. Discards after 10 tempo.
   - Code: ENCHANTMENT, unplayable (play_card rejects it). in_hand_buff='block_3': main's hand scan (main.gd:7445) sets stats.enchantment_block_bonus=3 while it is in hand, and PlayerStats.add_armor adds enchantment_block_bonus to every armor grant. main.gd:7483 counts cycles_in_hand and discards it after 2 cycles (counter resets on draw). No execute branch needed.
 - **Energy Gem** (`enchantment_mana_regen`, was Enchantment: Mana Regen) — Common · 0 mana, 0 tempo · range — · targets — · slots: Gem · sheet: Enchantment
-  - Card text: Gain +1 mana regen while this is in your hand. Discards after 2 cycles.
+  - Card text: Gain +10 mana regen while this is in your hand. Discards after 2 cycles.
   - Code: No execute branch (never played). in_hand_buff 'mana_regen_1': main sets stats.enchantment_mana_regen_bonus += 10.0 (1 mana as the card counts it) while the card is in hand. main._process_enchantment_cycles increments cycles_in_hand each cycle and moves the card to the discard pile at >= 2 cycles.
 - **Feather Foot** (`enchantment_movement`, was Enchantment: Movement) — Legendary · 0 mana, 0 tempo · range — · targets — · slots: Gem · sheet: Enchantment
   - Card text: Gain +1 movement per Tempo while this is in your hand. Discards after 10 tempo.

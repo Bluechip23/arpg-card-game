@@ -30,7 +30,7 @@ const BALL_LEFT := "ncf_ball_left"       # int: tempo before they go out
 const GLUT_IGNORE := "ncf_glut_ignore"   # int: Speed Force — tempo the next Glut is cut by
 
 # ---- Numbers off the designer's message ----
-const GENERATOR_SHOCK_PER_TEMPO := 5     # 1 less tempo for every 5 Shock on the target
+const GENERATOR_SHOCK_PER_TEMPO := 2     # 1 less tempo for every 2 Shock on the target (designer, 2026-12-14; was 5)
 const ENERGIZER_HITS := 2
 const ENERGIZER_SHOCK := 5               # with each hit
 const ENERGIZER_MANA_PER_SHOCK := 1      # 1 less mana per Shock on the target
@@ -99,7 +99,7 @@ static func aim_damage_bonus(card: Card) -> int:
 	return overload_bonus(aim_target)
 
 ## main.play_selected_card: the tempo the target's Shock takes off or puts
-## on the card, read as it is played. Generator costs 1 less for every 5
+## on the card, read as it is played. Generator costs 1 less for every 2
 ## Shock (rounded down); Overload 1 more — added after its resolve tick was
 ## set, so the extra tempo all follows the hit.
 static func tempo_delta(card: Card, target) -> int:

@@ -6,7 +6,7 @@
 script = ExtResource("1_anksf")
 card_id = "provider"
 card_name = "Provider"
-description = "Heal an ally 6 health and give them 1 mana. Burden."
+description = "Heal an ally 6 health and give them 10 mana. Burden."
 card_type = 2
 card_type_name = "Utility"
 mana_cost = 10

@@ -6,7 +6,7 @@
 script = ExtResource("1_be3i0")
 card_id = "mana_surge"
 card_name = "Mana Surge"
-description = "Deal 5 damage, gain 1 mana. Erased after play."
+description = "Deal 5 damage, gain 10 mana. Erased after play."
 card_type_name = "Spell"
 mana_cost = 0
 damage = 5

@@ -6,7 +6,7 @@
 script = ExtResource("1_m3bh0")
 card_id = "life_swap"
 card_name = "Life Swap"
-description = "Exchange HP and mana pools (1 mana = 1 HP), then deal damage equal to the HP lost to an enemy you choose in melee range."
+description = "Exchange HP and mana pools (10 mana = 1 HP), then deal damage equal to the HP lost to an enemy you choose in melee range."
 card_type = 2
 card_type_name = "Utility"
 mana_cost = 40

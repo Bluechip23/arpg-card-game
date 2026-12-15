@@ -228,3 +228,37 @@ static func on_enemy_action(enemy, _action_name: String, main) -> void:
 		var sc: Vector2i = gm.world_to_grid(s.position)
 		if maxi(absi(at.x - sc.x), absi(at.y - sc.y)) <= CHILL_RADIUS:
 			enemy.apply_debuff("cold", CHILL_COLD)
+
+
+# =====================================================================
+# Fire Punch's copies (designer, 2026-12-14). Not a batch H card — it is the
+# Belt of Scrolls' — but its copy rule lives here beside the other cards
+# that write their own text.
+# =====================================================================
+
+const FIRE_PUNCH_FIRST_ERASE := 5
+const FIRE_PUNCH_TEXT := "0 base damage (+STR scaling)."
+
+## The Erase of the copy `card` puts in the hand: 5 from the first Fire
+## Punch, then one lower each time (a copy's own Erase minus 1); 0: none.
+static func fire_punch_next_erase(card: Card) -> int:
+	if card == null or card.card_id != "fire_punch":
+		return 0
+	if card.erase_tempo <= 0:
+		return FIRE_PUNCH_FIRST_ERASE
+	return card.erase_tempo - 1
+
+## A Fire Punch copy with Erase `erase`, its text saying what its own copy
+## will be ("put a copy with Erase X in your hand"), or none at Erase 1.
+static func fire_punch_copy(erase: int) -> Card:
+	var c := Card.create_by_id("fire_punch")
+	c.erase_tempo = erase
+	c.erase_tempo_remaining = erase
+	c.set_meta("fire_punch_copy", true)
+	c.description = fire_punch_text(erase - 1) + " Erase %d." % erase
+	return c
+
+static func fire_punch_text(next_erase: int) -> String:
+	if next_erase <= 0:
+		return FIRE_PUNCH_TEXT
+	return FIRE_PUNCH_TEXT + " Put a copy with Erase %d in your hand." % next_erase

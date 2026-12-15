@@ -13,47 +13,44 @@ extends RefCounted
 ## code that makes them. tests/test_card_sources.gd fails if a card that
 ## never drops has no source.
 
-## card_id -> how it is made, for sources that are not items.
+## card_id -> what grants it, for sources that are not items: the card,
+## passive or enemy that puts it in your deck (designer, 2026-12-14: the
+## Compendium says just "Granted by: <name>").
 const MADE_BY := {
-	# Made by another card.
-	"ember": "Card: Rolling Flame puts an Ember in your hand for every card that reaches your discard pile (25 tempo).",
-	"composed_reaction": "Card: Composed Response (Overflow 5) adds a Whirling Weapon to your hand on each overflow.",
-	"energy_ball": "Card: Absorb Essence gives you an Energy Ball 10 tempo after it is played.",
-	"savage_strike_copy": "Card: Savage Strike adds a copy to your discard pile when played.",
-	"biscuit": "Card: Risk It (30% chance) gives you a Biscuit.",
-	"quick_arrow": "Card: Enchanted Quiver makes a Quick Arrow after each ranged attack while it lasts.",
-	"prepare": "Card: Anticipation shuffles a Prepare into your draw pile.",
-	"minor_wounds": "Card: Reckless Strike shuffles 2 Minor Wounds into your draw pile.",
-	"shuriken": "Card: Shuriken Pouch — your next 3 overflow cards become Shuriken.",
-	# Made by a passive (the skill tree).
-	"basic_attack": "Passive: Dominate (Stephen, Avenger) — your attack-speed proc gives a free Basic Attack.",
-	"endured_tolerance": "Passive: Patience is a Virtue (Stephen, Avenger) — Glut gives you Endured Tolerance.",
-	"energy_barrier": "Passive: Energy Barrier (Cory, Monk) — every 3rd time you gain mana (not regen) gives an Energy Barrier.",
-	"mana_surge": "Passive: Mana Surge (Jeremy, Evocation) — spending mana quickly on cards gives you a Mana Surge.",
-	"magic_barrier": "Passive: A Mage's Favor (Jeremy, Abjurer) — a reroll that changes the outcome gives a Magic Barrier.",
-	"shepherds_mark": "Passive: Whispers of the Flock (Jeremy, Shepherd) — healing an ally gives a Shepherd's Mark.",
-	# Forced on you by an enemy, or by the deck itself.
-	"paralysis": "Enemy: the Crypt Crawler's web puts Webbed in your hand.",
-	"infest": "Enemy: the Rat King puts Infest in your hand.",
-	"release_soul": "Enemy: the Spirit Collector cages a piece of your soul as Release Soul.",
-	"lightly_dazed": "Enemy: the Armored Troll's Smash puts Lightly Dazed in your hand.",
-	"djinn_wish": "Enemy: the Djinn grants Wishes.",
-	"heavy_greedy_cheese": "Deck: joins your discards when your draw pile runs dry with fewer than 3 cards to shuffle back.",
+	# Another card.
+	"ember": "Rolling Flame",
+	"composed_reaction": "Composed Response",
+	"energy_ball": "Absorb Essence",
+	"savage_strike_copy": "Savage Strike",
+	"biscuit": "Risk It",
+	"quick_arrow": "Enchanted Quiver",
+	"prepare": "Anticipation",
+	"minor_wounds": "Reckless Strike",
+	"shuriken": "Shuriken Pouch",
+	# A passive (the skill tree).
+	"basic_attack": "Dominate (Stephen's passive)",
+	"endured_tolerance": "Patience is a Virtue (Stephen's passive)",
+	"energy_barrier": "Energy Barrier (Cory's passive)",
+	"mana_surge": "Mana Surge (Jeremy's passive)",
+	"magic_barrier": "A Mage's Favor (Jeremy's passive)",
+	"shepherds_mark": "Whispers of the Flock (Jeremy's passive)",
+	# An enemy, or the deck itself.
+	"paralysis": "the Crypt Crawler",
+	"infest": "the Rat King",
+	"release_soul": "the Spirit Collector",
+	"lightly_dazed": "the Armored Troll",
+	"djinn_wish": "the Djinn",
+	"heavy_greedy_cheese": "a deck run too thin",
 }
 
-## Item fields that name one card, and what the item does to give it.
-const _ITEM_FIELDS := {
-	"overdraw_card_id": "conjures it",
-	"overdraw_spell_id": "casts it",
-	"on_kill_card_id": "on a kill",
-	"debuff_removed_conjure_id": "when a debuff leaves you",
-	"on_self_conjure_on_play_id": "when a slotted card is played",
-}
+## Item fields that name one card.
+const _ITEM_FIELDS := ["overdraw_card_id", "overdraw_spell_id", "on_kill_card_id",
+	"debuff_removed_conjure_id", "on_self_conjure_on_play_id"]
 
 static var _item_index: Dictionary = {}   # card_id -> [String], built once
 
-## The lines saying where `card_id` comes from: [] for a card that is simply
-## found (drops, the shop, a starting deck) and made by nothing.
+## What grants `card_id` — card, passive, enemy and item names — [] for a
+## card that is simply found (drops, the shop, a starting deck).
 static func sources(card_id: String) -> Array:
 	var out: Array = []
 	if MADE_BY.has(card_id):
@@ -79,27 +76,26 @@ static func _build_item_index() -> void:
 	for item in ItemData.get_all_items():
 		var name: String = item.item_name
 		for cid in item.granted_card_ids:
-			_note(cid, "Item: %s grants it while equipped." % name)
+			_note(cid, name)
 		if item.special_effect == ItemData.SpecialEffect.GRANT_BLINK_CARD:
-			_note("blink", "Item: %s grants Blink while equipped." % name)
+			_note("blink", name)
 		for f in _ITEM_FIELDS:
-			_note(str(item.get(f)), "Item: %s %s." % [name, _ITEM_FIELDS[f]])
+			_note(str(item.get(f)), name)
 		# Level 2 / level 3 changes that bring a card in.
 		for lv in [[2, item.level_2_overrides], [3, item.level_3_overrides]]:
 			var ov: Dictionary = lv[1]
 			for f in ov:
 				if f == "granted_card_ids":
 					for cid in ov[f]:
-						_note(str(cid), "Item: %s (level %d) grants it while equipped." % [name, lv[0]])
-				elif _ITEM_FIELDS.has(f):
-					_note(str(ov[f]), "Item: %s (level %d) %s." % [name, lv[0], _ITEM_FIELDS[f]])
-		# Gauntlet skills that put a card in the hand.
-		match item.gauntlet_skill_effect_id:
-			"three_count":
-				_note("switch_kick", "Item: %s — Three Count adds Switch Kick after two offensive cards in a row." % name)
-		# Rings and the like whose card is made in code, keyed by the item.
+						_note(str(cid), "%s (level %d)" % [name, lv[0]])
+				elif f in _ITEM_FIELDS:
+					_note(str(ov[f]), "%s (level %d)" % [name, lv[0]])
+		# A gauntlet skill that puts a card in the hand.
+		if item.gauntlet_skill_effect_id == "three_count":
+			_note("switch_kick", name)
+		# A ring whose card is made in code.
 		if item.item_name == "Ring of Nibelung":
-			_note("the_nibelung_curse", "Item: %s conjures The Nibelung Curse." % name)
+			_note("the_nibelung_curse", name)
 	_item_index.erase("__built__")
 	if _item_index.is_empty():
 		_item_index["__built__"] = []  # built, and empty

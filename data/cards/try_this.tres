@@ -6,7 +6,7 @@
 script = ExtResource("1_nesih")
 card_id = "try_this"
 card_name = "Try This!"
-description = "Ally +3 mana pool, +2 hand size for 10 tempo. 10% chance reverse."
+description = "Ally +30 mana pool, +2 hand size for 10 tempo. 10% chance reverse."
 card_type = 2
 card_type_name = "Utility"
 mana_cost = 30

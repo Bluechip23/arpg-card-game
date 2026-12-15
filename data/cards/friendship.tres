@@ -6,7 +6,7 @@
 script = ExtResource("1_4tmbv")
 card_id = "friendship"
 card_name = "Friendship"
-description = "Choose two allies (you may be one). For 5 tempo, when one heals, they both heal. When one takes damage, they split it. The first ally within range 5, the second within range 10."
+description = "Choose two allies. For 5 tempo, when one heals, they both heal. When one takes damage, they split it. The first ally within range 5, the second within range 10."
 card_type = 2
 card_type_name = "Utility"
 mana_cost = 30

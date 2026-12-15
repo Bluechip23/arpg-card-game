@@ -88,8 +88,30 @@ func _build_legend() -> void:
 
 	# Debuffs Section
 	_add_section_header("DEBUFFS")
-	for row in DEBUFFS:
-		_add_keyword(row[0], row[1], row[2])
+	_add_keyword("Bleed", "Take X damage per tile moved.", Color(0.8, 0.1, 0.1))
+	_add_keyword("Stun", "Can't act. Only Wait passes time.", Color(1.0, 1.0, 0.0))
+	_add_keyword("Disarm", "Can't play attack cards or auto attack for X tempo.", Color(0.6, 0.3, 0.1))
+	_add_keyword("Silence", "Can't play spell cards for X tempo.", Color(0.5, 0.0, 0.8))
+	_add_keyword("Burn", "Every 2 tempo: deals Burn + 3 damage, and 2 more to armor, then 5 Burn is used up. Each Burn lowers resistances 0.5%.", Color(1.0, 0.5, 0.0))
+	_add_keyword("Poison", "Every 2 tempo: deals X damage, then loses 1. Healing is reduced 25% while poisoned.", Color(0.2, 0.8, 0.2))
+	_add_keyword("Cursed", "Deal 20% less damage, and take 20% of the damage you deal.", Color(0.3, 0.0, 0.3))
+	_add_keyword("Cuffed", "Can't draw cards.", Color(0.5, 0.5, 0.5))
+	_add_keyword("Shock", "Shock is an amplifier for the other cards in your hand, making your abilities potentially cheaper, faster and more devastating. An enemy's Shock falls by 1 each cycle.", Color(1.0, 1.0, 0.3))
+	_add_keyword("Shocked", "On you: each cycle, deals X damage to your nearby allies. Loses 1 per cycle.", Color(1.0, 1.0, 0.3))
+	_add_keyword("Slowed", "Moving costs 3 tempo per tile. Each stack lasts 5 tempo.", Color(0.3, 0.3, 0.6))
+	_add_keyword("Staggered", "Attack cards cost +15 mana. Each stack lasts 5 tempo.", Color(0.6, 0.4, 0.2))
+	_add_keyword("Drain", "Lose 10 mana per cycle. Loses 1 per cycle.", Color(0.4, 0.0, 0.6))
+	_add_keyword("Weighted", "Cards cost +2 tempo. Each card played removes a stack.", Color(0.4, 0.4, 0.4))
+	_add_keyword("Hexed", "A random card costs +X mana until played.", Color(0.6, 0.0, 0.6))
+	_add_keyword("Locked", "A random card can't be played.", Color(0.3, 0.3, 0.3))
+	_add_keyword("Rooted", "Can't move for X tempo.", Color(0.4, 0.25, 0.1))
+	_add_keyword("Clumsy", "30% chance to discard a random card when you play one. Each stack lasts 5 tempo.", Color(0.9, 0.6, 0.2))
+	_add_keyword("Vulnerable", "Take 30% more damage. Each stack lasts 5 tempo.", Color(1.0, 0.3, 0.3))
+	_add_keyword("Blind", "Attacks have an 80% chance to miss. Each stack lasts 5 tempo.", Color(0.85, 0.85, 0.4))
+	_add_keyword("Exposed", "Armor broken. Can't be Exposed again for 10 tempo.", Color(0.9, 0.7, 0.5))
+	_add_keyword("Brittle", "Armor decays 2 extra per cycle. Each stack lasts 5 tempo.", Color(0.7, 0.7, 0.6))
+	_add_keyword("Weakened", "Deal 30% less damage. Each stack lasts 5 tempo.", Color(0.5, 0.5, 0.8))
+	_add_keyword("Cold", "Offensive abilities cost 1 more tempo per 10 Cold. Performing one deals half your Cold in damage and sheds 15 Cold.", Color(0.4, 0.7, 1.0))
 
 	# Buffs Section
 	_add_section_header("BUFFS")

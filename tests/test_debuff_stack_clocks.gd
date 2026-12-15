@@ -230,7 +230,7 @@ func _test_additive_timers() -> void:
 
 ## Cold (designer, 2026-11-24): stacks add, no timer, no Frozen at 5. Every
 ## 10 stacks is +1 tempo on offensive cards; playing one deals half the
-## stacks and sheds 10.
+## stacks and sheds 15.
 func _test_cold_default() -> void:
 	print("-- Cold --")
 	var pair := _mk()
@@ -253,10 +253,9 @@ func _test_cold_default() -> void:
 	var took: int = (hp0 - stats.current_health) + (armor0 - stats.current_armor)
 	# 12 (25 / 2) goes through the ordinary damage pipeline, like a DoT tick:
 	# this character's own mitigation takes a little off it.
-	_check(took > 0 and took <= 12 and dm.get_debuff(Debuff.DebuffType.COLD).value == 15, "an offensive card: the 12 (25 / 2) lands and 10 are shed (%d taken, %d left)" % [took, dm.get_debuff(Debuff.DebuffType.COLD).value])
+	_check(took > 0 and took <= 12 and dm.get_debuff(Debuff.DebuffType.COLD).value == 10, "an offensive card: the 12 (25 / 2) lands and 15 are shed (%d taken, %d left)" % [took, dm.get_debuff(Debuff.DebuffType.COLD).value])
 	dm.on_card_played(true, true)
-	dm.on_card_played(true, true)
-	_check(not dm.has_debuff(Debuff.DebuffType.COLD), "two more shed the rest")
+	_check(not dm.has_debuff(Debuff.DebuffType.COLD), "one more sheds the rest")
 	dm.free()
 	pair[0].free()
 

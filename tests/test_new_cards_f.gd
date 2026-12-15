@@ -280,26 +280,26 @@ func _test_generator() -> void:
 	_check(r["snap"].get("tick") == 1, "it lands on the first tick (%s)" % str(r["snap"].get("tick")))
 	_check(r["snap"].get("lost") == _spell(14), "14 spell damage (%s)" % str(r["snap"].get("lost")))
 	_check(foes[0].shock_stacks == 0, "it applies no Shock of its own")
-	# 12 Shock: 2 tempo off (rounded down).
+	# 5 Shock: 2 tempo off (1 per 2, rounded down).
 	_clean()
 	foes = _field([Vector2i(3, 0)])
-	foes[0].shock_stacks = 12
+	foes[0].shock_stacks = 5
 	r = _play(Card.create_by_id("generator"), foes[0])
 	t = _finish()
-	_check(t == 6, "12 Shock on the target: 6 tempo (%d)" % t)
+	_check(t == 6, "5 Shock on the target: 6 tempo (%d)" % t)
 	_clean()
 	foes = _field([Vector2i(3, 0)])
-	foes[0].shock_stacks = 4
+	foes[0].shock_stacks = 1
 	_play(Card.create_by_id("generator"), foes[0])
 	t = _finish()
-	_check(t == 8, "4 Shock: no cut yet (%d)" % t)
+	_check(t == 8, "1 Shock: no cut yet (%d)" % t)
 	# The cut never goes below nothing.
 	_clean()
 	foes = _field([Vector2i(3, 0)])
-	foes[0].shock_stacks = 60
+	foes[0].shock_stacks = 20
 	r = _play(Card.create_by_id("generator"), foes[0], null, _at(func(): return {"lost": _lost(foes[0])}))
 	t = _finish()
-	_check(t == 0 and r["snap"].get("lost") == _spell(14), "60 Shock: free of tempo, and it still hits (%d tempo)" % t)
+	_check(t == 0 and r["snap"].get("lost") == _spell(14), "20 Shock: free of tempo, and it still hits (%d tempo)" % t)
 	# Out of reach at 4.
 	_clean()
 	foes = _field([Vector2i(4, 0)])
@@ -561,7 +561,7 @@ func _test_overload() -> void:
 	main._update_shock_aim()
 	_check(ui._pending_tempo == "1" and NewCardsF.aim_target == null, "the card put down: the printed face again")
 	# Generator and Energizer show their cut the same way.
-	foes[0].shock_stacks = 12
+	foes[0].shock_stacks = 4
 	var gen := Card.create_by_id("generator")
 	var en := Card.create_by_id("energizer")
 	dm.hand.append(gen)
@@ -569,10 +569,10 @@ func _test_overload() -> void:
 	main._on_hand_updated()
 	main.selected_card_index = dm.hand.find(gen)
 	main._update_shock_aim()
-	_check(main._hand_ui_for_card(gen)._pending_tempo == "6", "Generator aimed at 12 Shock shows 6 tempo")
+	_check(main._hand_ui_for_card(gen)._pending_tempo == "6", "Generator aimed at 4 Shock shows 6 tempo")
 	main.selected_card_index = dm.hand.find(en)
 	main._update_shock_aim()
-	_check(main._hand_ui_for_card(en)._pending_mana == "38" and main._hand_ui_for_card(gen)._pending_tempo == "8", "Energizer shows 38 mana; Generator is back at 8")
+	_check(main._hand_ui_for_card(en)._pending_mana == "46" and main._hand_ui_for_card(gen)._pending_tempo == "8", "Energizer shows 46 mana; Generator is back at 8")
 	main.selected_card_index = -1
 	main._prev_battlefield_hover = null
 	main._sidebar_hover_active = false

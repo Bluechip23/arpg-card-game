@@ -6,7 +6,7 @@
 script = ExtResource("1_8ik4p")
 card_id = "healthy_habit"
 card_name = "Healthy Habit"
-description = "Draw 2 cards. Gain 2 mana. Burden."
+description = "Draw 2 cards. Gain 20 mana. Burden."
 card_type = 2
 card_type_name = "Utility"
 mana_cost = 20

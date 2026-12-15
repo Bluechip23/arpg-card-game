@@ -1444,7 +1444,7 @@ static func get_keyword_definitions() -> Dictionary:
 		"blind": "Attacks have an 80% chance to miss. Each stack lasts 5 tempo.",
 		"exposed": "Armor broken. Can't be Exposed again for 10 tempo.",
 		"brittle": "Armor decays 2 extra per cycle. Each stack lasts 5 tempo.",
-		"cold": "Offensive abilities cost 1 more tempo per 10 Cold. Performing one deals half your Cold in damage and sheds 10 Cold.",
+		"cold": "Offensive abilities cost 1 more tempo per 10 Cold. Performing one deals half your Cold in damage and sheds 15 Cold.",
 		# Overflow
 		"jailed": "Can't be played for 15 tempo.",
 		"manifest": "Becomes a token in the manifest zone. Click it to use it.",
@@ -1452,10 +1452,10 @@ static func get_keyword_definitions() -> Dictionary:
 		"skip": "Goes straight to the discard pile.",
 		"peak": "See the top card of your draw pile.",
 		"overcharge": "Triggers when you overflow.",
-		# Range / AOE
+		# Range (AOE is not a keyword — designer, 2026-12-14: the card says
+		# where it hits, and the target overlay shows it)
 		"melee": "Used at close range.",
 		"ranged": "Used at a distance. Base range 5.",
-		"aoe": "Hits an area.",
 		"reach": "+1 melee range.",
 		# Card-Item Slots
 		"enchant": "Slots a card into an item.",
@@ -1499,8 +1499,6 @@ func get_matching_keywords() -> Array:
 		_add_keyword_match(found_keys, matches, all_keywords, "high ground")
 	if is_ranged:
 		_add_keyword_match(found_keys, matches, all_keywords, "ranged")
-	if is_aoe:
-		_add_keyword_match(found_keys, matches, all_keywords, "aoe")
 	if glut_tempo > 0:
 		_add_keyword_match(found_keys, matches, all_keywords, "glut")
 	if delay_tempo > 0:

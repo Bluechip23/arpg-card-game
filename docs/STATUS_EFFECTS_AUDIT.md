@@ -238,7 +238,7 @@ Cold no longer builds to Frozen at 5 stacks, on enemies or players (numbers in `
 
 - Every 10 stacks make the carrier's offensive abilities cost 1 more tempo (an enemy's offensive actions —
   `Enemy.is_offensive_action`; a player's offensive cards — `Card.is_offensive()`).
-- Performing one deals the carrier half its stacks (rounded down) and sheds 10 stacks.
+- Performing one deals the carrier half its stacks (rounded down) and sheds 15 stacks (designer, 2026-12-14; it was 10).
 - Nothing else wears it off: the 3-per-cycle thaw on enemies and the 5-tempo timer on players are gone.
 - Left without a source: Frozen itself, the "Shatter +5" sphere node, the Ice Troll's Clobber-on-freeze, and the
   Deep chill constellation's freeze (it now just applies 5 Cold).
