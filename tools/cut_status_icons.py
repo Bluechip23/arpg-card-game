@@ -36,6 +36,7 @@ DARK_FOR = {
     "locked": 70,    # a textured navy ground with a gold haze, up to ~54
     "approach": 12,  # the knight's dark cloth and armour shadows reach down to ~13
     "raged_circulation": 12,  # the gauntlet's dark metal; the red haze is HAZE_FOR's
+    "repelled_block": 80,  # a dark navy ground (up to ~72) between the field lines
 }
 HAZE_FOR = {  # a dark red haze in the ground: pixels under DARK with green below
     "raged_circulation": 0.2,  # this share of red count as ground (haze g/r ~0,
@@ -262,6 +263,16 @@ def main() -> None:
         if ext.lower() not in (".webp", ".png", ".jpg"):
             continue
         img = Image.open(path)
+        mask = os.path.join(SRC_DIR, "masks", key + ".png")
+        if os.path.exists(mask):
+            # A scene with no ground to key (clouds, rock, cloth) but a clean
+            # outline: a hand-checked silhouette mask, made once (GrabCut) and
+            # kept beside the painting, is its alpha.
+            img = img.convert("RGB")
+            img.putalpha(Image.open(mask).convert("L"))
+            cut(img).save(OUT % key)
+            print("%-16s %s -> masked %dx%d" % (key, img.size, SIZE, SIZE))
+            continue
         if key in TILE:
             img.convert("RGB").crop(TILE[key]).resize((SIZE, SIZE), Image.LANCZOS).convert("RGBA").save(OUT % key)
             print("%-16s %s -> tile %dx%d" % (key, img.size, SIZE, SIZE))

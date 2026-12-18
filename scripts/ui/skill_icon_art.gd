@@ -30,10 +30,10 @@ const STATUS := {
 	"bolster": "status_bolster", "elixir": "status_elixir",
 	"poisoned_blood": "status_poisoned_blood",
 	"focused": "status_focused", "blessed": "status_blessed", "fortify": "status_fortify",
-	"cleanse": "game_82", "steady": "status_steady", "brace": "game_51",
+	"cleanse": "game_82", "steady": "status_steady", "brace": "status_brace",
 	"morphine": "status_morphine", "wear_down": "status_wear_down",
-	"armor_break": "status_armor_break", "shield_ready": "pack_75",
-	"repelled_block": "rpg_68", "shield_of_growth": "rpg_28",
+	"armor_break": "status_armor_break", "shield_ready": "status_shield_ready",
+	"repelled_block": "status_repelled_block", "shield_of_growth": "status_shield_of_growth",
 	"demonic_rage": "status_demonic_rage", "might": "status_might",
 	"raged_circulation": "status_raged_circulation", "understanding": "game_5",
 	"approach": "status_approach", "enchanted_quiver": "status_enchanted_quiver",
@@ -41,6 +41,7 @@ const STATUS := {
 	"both_sides_of_the_candle": "status_both_sides_of_the_candle",
 	"stoked_pride": "status_stoked_pride", "redline": "status_redline",
 	"rolling_flame": "status_rolling_flame", "speed_force": "status_speed_force",
+	"the_ledger": "status_the_ledger",
 	# Debuffs. status_* keys are the designer's own icons
 	# (tools/cut_status_icons.py); the rest are craftpix pack picks.
 	"bleed": "status_bleed", "blind": "status_blind", "burn": "status_burn",
