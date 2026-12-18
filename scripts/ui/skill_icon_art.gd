@@ -34,10 +34,13 @@ const STATUS := {
 	"morphine": "status_morphine", "wear_down": "status_wear_down",
 	"armor_break": "status_armor_break", "shield_ready": "pack_75",
 	"repelled_block": "rpg_68", "shield_of_growth": "rpg_28",
-	"demonic_rage": "status_demonic_rage", "might": "status_might", "raged_circulation": "game_32",
-	"understanding": "game_5", "approach": "pack_62",
-	"enchanted_quiver": "game_68", "tighten_string": "pack_28",
-	"loaded_die": "game_88",
+	"demonic_rage": "status_demonic_rage", "might": "status_might",
+	"raged_circulation": "status_raged_circulation", "understanding": "game_5",
+	"approach": "status_approach", "enchanted_quiver": "status_enchanted_quiver",
+	"tighten_string": "status_tighten_string", "loaded_die": "status_loaded_die",
+	"both_sides_of_the_candle": "status_both_sides_of_the_candle",
+	"stoked_pride": "status_stoked_pride", "redline": "status_redline",
+	"rolling_flame": "status_rolling_flame", "speed_force": "status_speed_force",
 	# Debuffs. status_* keys are the designer's own icons
 	# (tools/cut_status_icons.py); the rest are craftpix pack picks.
 	"bleed": "status_bleed", "blind": "status_blind", "burn": "status_burn",

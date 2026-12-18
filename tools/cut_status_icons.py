@@ -34,10 +34,17 @@ DARK = 45       # on a black ground: brightness under this is ground or outline
 DARK_FOR = {
     "weighted": 12,  # the vest's darkest leather (0-26) is darker than its red glow
     "locked": 70,    # a textured navy ground with a gold haze, up to ~54
+    "approach": 12,  # the knight's dark cloth and armour shadows reach down to ~13
+    "raged_circulation": 12,  # the gauntlet's dark metal; the red haze is HAZE_FOR's
 }
+HAZE_FOR = {  # a dark red haze in the ground: pixels under DARK with green below
+    "raged_circulation": 0.2,  # this share of red count as ground (haze g/r ~0,
+}                              # the gauntlet's dark violet metal ~0.45)
 GROUND_SEEDS = {     # (x, y) in the source: enclosed ground the border can't reach
     "locked": [(620, 330)],  # the opening inside the shackle
     "steady": [(250, 380)],  # between the legs, above the plank
+    "tighten_string": [(380, 300)],  # inside the bow, closed off by the string
+    "enchanted_quiver": [(470, 380)],  # between the strap and the quiver
 }
 # Flat-ground pixel art: a solid backdrop (not black) with no glow, and black
 # outlines darker than the backdrop, which a brightness key would eat. Ground
@@ -53,6 +60,22 @@ BLANK = {
     "steady": [(0, 0, 22, 724)],
     "morphine": [(0, 0, 18, 724)],
     "might": [(0, 90, 75, 300)],  # a curl of the next icon; the fist starts at x~105
+    # Blurred interface (a blue bar, lines of text) behind the art.
+    "loaded_die": [(0, 30, 130, 105), (130, 30, 222, 92)],
+    "tighten_string": [(0, 0, 110, 662), (525, 200, 652, 390), (505, 290, 525, 390),
+                       (585, 40, 652, 100), (628, 100, 652, 200)],
+    "enchanted_quiver": [(0, 0, 310, 74), (0, 90, 150, 380)],
+}
+TILE = {  # full scenes with no ground to key out: a square crop, kept opaque
+    "rolling_flame": (420, 60, 1220, 860),  # the fireball and its trail
+    "speed_force": (0, 10, 1199, 1209),     # the sword's ring down to the trainers
+}
+BLANK_BLUE = {  # boxes where only the bluish pixels (blue over red) are blanked:
+    "enchanted_quiver": [(300, 0, 450, 66)],  # the blue bar behind the fletchings
+    "loaded_die": [(130, 80, 222, 106)],       # the blue bar's fringe over the die's tip
+}
+GLOW_FOR = {  # per-source GLOW (in REF_SIZE px), where a thin part with no outline
+    "enchanted_quiver": 8,  # (the strap) would otherwise be glow right across
 }
 CREVICE_FOR = {    # per-source CREVICE (in REF_SIZE px), where dark clothing
     "steady": 7,   # meets the pure-black ground through the outline
@@ -143,10 +166,13 @@ def _unflatten_black(img: Image.Image, key: str = "") -> Image.Image:
     # them for a smaller (or larger) painting.
     k = max(h, w) / REF_SIZE
     crevice = max(1, round(CREVICE_FOR.get(key, CREVICE) * k))
-    glow, ramp = max(1, round(GLOW * k)), RAMP * k
+    glow, ramp = max(1, round(GLOW_FOR.get(key, GLOW) * k)), RAMP * k
     # One pixel of ground round the edge so a single seed reaches the border.
     dark = np.zeros((h + 2, w + 2), dtype=np.uint8)
-    dark[1:-1, 1:-1] = np.where(bright < cutoff, 255, 0)
+    is_dark = bright < cutoff
+    if key in HAZE_FOR:
+        is_dark |= (bright < DARK) & (rgb[..., 1] < HAZE_FOR[key] * rgb[..., 0])
+    dark[1:-1, 1:-1] = np.where(is_dark, 255, 0)
     dark[0, :] = dark[-1, :] = dark[:, 0] = dark[:, -1] = 255
     # Erode first so the fill cannot squeeze down thin dark cracks inside the
     # glyph, then grow the result back out over the dark it was taken from.
@@ -236,17 +262,33 @@ def main() -> None:
         if ext.lower() not in (".webp", ".png", ".jpg"):
             continue
         img = Image.open(path)
+        if key in TILE:
+            img.convert("RGB").crop(TILE[key]).resize((SIZE, SIZE), Image.LANCZOS).convert("RGBA").save(OUT % key)
+            print("%-16s %s -> tile %dx%d" % (key, img.size, SIZE, SIZE))
+            continue
         if key in BLANK:
             img = img.convert("RGB")
-            ground = tuple(int(v) for v in np.median(np.asarray(img)[:4].reshape(-1, 3), axis=0))
+            px = np.asarray(img)
+            rim = np.concatenate([px[0], px[-1], px[:, 0], px[:, -1]])
+            ground = tuple(int(v) for v in np.median(rim, axis=0))
             draw = ImageDraw.Draw(img)
             for box in BLANK[key]:
                 draw.rectangle((box[0], box[1], box[2] - 1, box[3] - 1), fill=ground)
-        if img.mode in ("RGBA", "LA", "PA") or "transparency" in img.info:
+        if key in BLANK_BLUE:
+            px = np.asarray(img.convert("RGB")).copy()
+            for x0, y0, x1, y1 in BLANK_BLUE[key]:
+                box = px[y0:y1, x0:x1].astype(np.int16)
+                box[box[..., 2] > box[..., 0]] = 0
+                px[y0:y1, x0:x1] = box
+            img = Image.fromarray(px, "RGB")
+        if (img.mode in ("RGBA", "LA", "PA") or "transparency" in img.info) \
+                and img.convert("RGBA").getchannel("A").getextrema()[0] < 255:
             img = drop_edge_junk(img.convert("RGBA"))
         else:
             # Flattened art: key out its ground. No junk pass here, as such
             # pictures may run to the edge on purpose (a tile, a cut-off boot).
+            # An alpha channel that is opaque everywhere counts as flattened.
+            img = img.convert("RGB")
             img = unflatten_flat(img) if key in FLAT else unflatten(img, key)
         cut(img).save(OUT % key)
         print("%-16s %s -> %dx%d" % (key, img.size, SIZE, SIZE))
