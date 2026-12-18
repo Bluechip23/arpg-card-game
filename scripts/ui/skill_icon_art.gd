@@ -35,7 +35,7 @@ const STATUS := {
 	"armor_break": "status_armor_break", "shield_ready": "status_shield_ready",
 	"repelled_block": "status_repelled_block", "shield_of_growth": "status_shield_of_growth",
 	"demonic_rage": "status_demonic_rage", "might": "status_might",
-	"raged_circulation": "status_raged_circulation", "understanding": "game_5",
+	"raged_circulation": "status_raged_circulation", "understanding": "status_understanding",
 	"approach": "status_approach", "enchanted_quiver": "status_enchanted_quiver",
 	"tighten_string": "status_tighten_string", "loaded_die": "status_loaded_die",
 	"both_sides_of_the_candle": "status_both_sides_of_the_candle",

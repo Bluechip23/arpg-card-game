@@ -37,6 +37,8 @@ DARK_FOR = {
     "approach": 12,  # the knight's dark cloth and armour shadows reach down to ~13
     "raged_circulation": 12,  # the gauntlet's dark metal; the red haze is HAZE_FOR's
     "repelled_block": 80,  # a dark navy ground (up to ~72) between the field lines
+    "the_ledger": 6,      # dark pixel art: cover shading and outlines down to ~7
+    "understanding": 6,   # the legs' shadows, and the dark inside of the halo
 }
 HAZE_FOR = {  # a dark red haze in the ground: pixels under DARK with green below
     "raged_circulation": 0.2,  # this share of red count as ground (haze g/r ~0,
