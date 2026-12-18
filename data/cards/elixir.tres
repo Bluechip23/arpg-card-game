@@ -6,7 +6,7 @@
 script = ExtResource("1_gw4hk")
 card_id = "elixir"
 card_name = "Elixir"
-description = "For 25 tempo, the poison your cards apply heals instead."
+description = "For 25 tempo, the poison your cards would apply heals you and your allies instead."
 card_type = 2
 card_type_name = "Utility"
 mana_cost = 10

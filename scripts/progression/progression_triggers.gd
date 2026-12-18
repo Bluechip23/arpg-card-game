@@ -7,6 +7,10 @@ extends Node
 
 var main  # Reference to the Main scene node
 
+## Blood Hunter (sphere constellation): Bleed stacks per proc (the 4 its
+## old Poison stand-in applied).
+const BLOOD_HUNTER_BLEED := 4
+
 func init(main_ref) -> void:
 	main = main_ref
 
@@ -2414,11 +2418,12 @@ func _trigger_sphere_passives(trigger: String, context: Dictionary = {}) -> void
 				stats.heal(2)
 				main.add_battle_log("Iron Will: +3 armor, healed 2 HP", Color(0.9, 0.45, 0.25))
 			"blood_hunter":
-				# Constellation: 15% chance to apply bleed on attack
+				# Constellation: 15% chance to apply Bleed on attack (its +2 per
+				# tick is in Enemy's bleed tile, BLOOD_HUNTER_BLEED_BONUS)
 				var target = context.get("target", null)
 				if target and target.has_method("apply_debuff"):
-					target.apply_debuff("poison", 4)  # Bleed equivalent (enemies use poison)
-					main.add_battle_log("Blood Hunter: Applied enhanced bleed!", Color(0.75, 0.15, 0.15))
+					target.apply_debuff("bleed", BLOOD_HUNTER_BLEED)
+					main.add_battle_log("Blood Hunter: %d Bleed!" % BLOOD_HUNTER_BLEED, Color(0.75, 0.15, 0.15))
 			"arcane_current":
 				# Constellation: +5 spell damage — added on the cast itself
 				# (Card.execute's riders); this only tells the log.

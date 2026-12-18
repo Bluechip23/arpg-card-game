@@ -437,8 +437,7 @@ func process_turn_end() -> void:
 func sync_flag_buffs() -> void:
 	## Surfaces effects that are tracked as raw flags (not real Buffs) as visible
 	## badges. Safe to call any time — it adds/updates/removes to match state.
-	# Elixir — stack state lives on owner_stats (one stack per poison tick healed).
-	var elixir_on: bool = owner_stats != null and "elixir_stacks" in owner_stats and owner_stats.elixir_stacks > 0
+	# Elixir — its window lives on owner_stats.elixir_tempo.
 	var elixir_window: int = int(owner_stats.elixir_tempo) if owner_stats != null and "elixir_tempo" in owner_stats else 0
 	if elixir_window > 0:
 		var exw = get_buff(Buff.BuffType.ELIXIR)
@@ -446,14 +445,7 @@ func sync_flag_buffs() -> void:
 			exw = Buff.create_elixir(0, "Elixir")
 			apply_buff(exw)
 		exw.stacks = elixir_window
-		exw.description = "Your poison cards heal instead (%d tempo left)" % elixir_window
-	elif elixir_on:
-		var ex = get_buff(Buff.BuffType.ELIXIR)
-		if ex == null:
-			ex = Buff.create_elixir(owner_stats.elixir_stacks, "Elixir")
-			apply_buff(ex)
-		ex.stacks = owner_stats.elixir_stacks
-		ex.description = "Your next %d poison ticks heal you instead of dealing damage" % ex.stacks
+		exw.description = "The poison your cards would apply heals you and your allies instead (%d tempo left)" % elixir_window
 	elif has_buff(Buff.BuffType.ELIXIR):
 		remove_buff(Buff.BuffType.ELIXIR)
 

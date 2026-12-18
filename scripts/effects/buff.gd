@@ -157,7 +157,7 @@ func _set_name_and_description() -> void:
 			description = "Your next %d heal cards deal damage to enemies instead of healing" % charges
 		BuffType.ELIXIR:
 			buff_name = "Elixir"
-			description = "Your next %d poison ticks heal you instead of dealing damage" % stacks
+			description = "The poison your cards would apply heals you and your allies instead (%d tempo left)" % stacks
 		BuffType.KEEN:
 			buff_name = "Keen"
 			# Two forms (Enlightened was rolled into Keen, 2026-11-11): on the
@@ -438,8 +438,8 @@ static func create_poisoned_blood(heals: int = 3, source: String = "") -> Buff:
 	return buff
 
 static func create_elixir(ticks: int = 5, source: String = "") -> Buff:
-	# Display wrapper; lifecycle is driven by PlayerStats.elixir_stacks (one
-	# stack burned per poison tick healed) and synced by BuffManager.
+	# Display wrapper; lifecycle is driven by PlayerStats.elixir_tempo and
+	# synced by BuffManager.
 	var buff = Buff.new(BuffType.ELIXIR, 0, -1)
 	buff.stacks = ticks
 	buff.source_name = source

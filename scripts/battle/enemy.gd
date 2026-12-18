@@ -3945,7 +3945,12 @@ func _apply_player_debuff(player_node: Node3D, debuff) -> void:
 	if player_node and player_node.has_method("get_debuff_manager"):
 		var dm = player_node.get_debuff_manager()
 		if dm:
+			# Elixir converts only the caster's OWN poison: an enemy's poison
+			# that lands mid-play (the Sewer Cobra's poison-back) still poisons.
+			var ex_was: bool = Card.elixir_poison_heals
+			Card.elixir_poison_heals = false
 			dm.apply_debuff(debuff)
+			Card.elixir_poison_heals = ex_was
 
 func _blind_player(player_node: Node3D, stacks: int = 1) -> void:
 	## Blind: the DebuffManager is the source of truth (Card.execute reads it);
@@ -4983,7 +4988,7 @@ func _try_stinger(target_node: Node3D) -> bool:
 		# sheet: Clumsy "for 3 cycles" = 3 stacks of 5 tempo each on Clumsy's
 		# own clock (no card burns it). Poison: 8 stacks.
 		dm.apply_debuff(Debuff.create(Debuff.DebuffType.CLUMSY, 3))
-		dm.apply_debuff(Debuff.create(Debuff.DebuffType.POISON, 8, 15))
+		_apply_player_debuff(target_node, Debuff.create(Debuff.DebuffType.POISON, 8, 15))
 	_stinger_cooldown = 5
 	turn_completed.emit()
 	return true
@@ -6731,8 +6736,11 @@ func _physics_process(delta: float) -> void:
 			# tile, and each point of damage removes a stack.
 			if bleed_stacks > 0 and not is_dead:
 				# Bleed Amp (sphere node): each tile tears 1 + amp damage; one
-				# stack still closes per tile.
+				# stack still closes per tile. Blood Hunter ("Bleed deals +2
+				# per tick") adds its +2 to every tile.
 				var bleed_tile_dmg := 1 + int(_player_sphere_amp("sphere_bleed_amp"))
+				if _player_has_sphere_effect("blood_hunter"):
+					bleed_tile_dmg += BLOOD_HUNTER_BLEED_BONUS
 				_dot_hit("Bleed", bleed_tile_dmg, "%d stack(s) left" % (bleed_stacks - 1))
 				bleed_stacks -= 1
 				print("[%s] Bleed deals %d damage (moved a tile, %d stack(s) left)" % [enemy_name, bleed_tile_dmg, bleed_stacks])
@@ -7070,6 +7078,17 @@ func _manhattan_dist(a: Vector2i, b: Vector2i) -> int:
 ## The player's sphere-grid debuff amps (Vuln Amp / Weaken Amp nodes) apply to
 ## every Vulnerable/Weaken this enemy carries. Enemies sit under main, which
 ## holds the player — returns 0 outside that tree (tests, summons).
+const BLOOD_HUNTER_BLEED_BONUS := 2  # Blood Hunter: "Bleed deals +2 per tick" (per tile)
+
+## Whether the player carries the sphere passive `effect` (a constellation).
+func _player_has_sphere_effect(effect: String) -> bool:
+	var main := get_parent()
+	if main and "player" in main and main.player and main.player.has_method("get_stats"):
+		var stats = main.player.get_stats()
+		if stats and stats.has_method("has_sphere_passive_effect"):
+			return stats.has_sphere_passive_effect(effect)
+	return false
+
 func _player_sphere_amp(field: String) -> float:
 	var main := get_parent()
 	if main and "player" in main and main.player and main.player.has_method("get_stats"):
@@ -7415,6 +7434,7 @@ func take_damage(amount: int, from_player: bool = false, damage_type: int = Dama
 
 	if just_exposed:
 		exposed.emit(self)
+		announce_debuff("exposed", 1, true)
 
 	# --- Earth Totem: its thorns answer every direct hit, the last one too ---
 	if enemy_type == EnemyType.EARTH_TOTEM and from_player and last_hit_direct and incoming_hit > 0:
@@ -7691,9 +7711,11 @@ func hide_damage_preview() -> void:
 func apply_phys_defense_debuff(percent: float, stacks: int = 1) -> void:
 	if percent <= 0.0 or stacks <= 0:
 		return
+	var was_new: bool = get_phys_defense_debuff_stacks() <= 0
 	phys_defense_groups.append({"percent": percent, "stacks": stacks, "clock": 0})
 	print("[%s] Physical defense -%.0f%% for %d stack(s); in force: -%.0f%%" % [enemy_name, percent, stacks, get_phys_defense_debuff_percent()])
 	_update_status_indicators()
+	announce_debuff("lowered_defense", stacks, was_new)
 
 ## The lowered-physical-defense percent in force: the highest among the groups
 ## that still hold a stack, 0 when none do.
@@ -7712,17 +7734,21 @@ func get_phys_defense_debuff_stacks() -> int:
 	return total
 
 func apply_taunt(taunter: Node3D, tempo: int) -> void:
+	var was_new: bool = taunt_tempo <= 0
 	taunt_target = taunter
 	taunt_tempo = tempo
 	print("[%s] Taunted for %d tempo" % [enemy_name, tempo])
 	_update_status_indicators()
+	announce_debuff("taunt", tempo, was_new)
 
 func apply_fear(source: Node3D, tempo: int) -> void:
 	## Feared (Cupids lead arrow): movement runs AWAY from the source.
+	var was_new: bool = fear_tempo <= 0
 	fear_source = source
 	fear_tempo = tempo
 	print("[%s] Feared for %d tempo" % [enemy_name, tempo])
 	_update_status_indicators()
+	announce_debuff("fear", tempo, was_new)
 
 ## Cupids Bow: mark the enemy with one arrow; once both marks land, the enemy
 ## becomes a tree. Returns true when this mark completed the pair.
@@ -7758,6 +7784,7 @@ func _enter_tree_form() -> void:
 		add_child(_tree_node)
 	_tree_node.visible = true
 	_update_status_indicators()
+	announce_debuff("tree", tree_tempo, true)
 
 func _exit_tree_form() -> void:
 	tree_tempo = 0
@@ -7777,9 +7804,11 @@ func set_armor_break_incoming(value: bool) -> void:
 ## `_tempo` is the old duration argument — card.gd still passes 15; the sheet
 ## counts enemy attacks now, so it is ignored.
 func apply_wear_down(_tempo: int = 0) -> void:
+	var was_new: bool = wear_down_attacks <= 0
 	wear_down_attacks = maxi(wear_down_attacks, WEAR_DOWN_ATTACKS)
 	print("[%s] Wear Down applied for its next %d attack(s)" % [enemy_name, wear_down_attacks])
 	_update_status_indicators()
+	announce_debuff("wear_down", 1, was_new)
 
 ## True when a debuff of this apply_debuff key is already active on this enemy.
 ## Keys mirror the match arms in apply_debuff.
@@ -7803,7 +7832,35 @@ func has_debuff_type(debuff_name: String) -> bool:
 		"disarm_attacks": return is_disarmed and disarmed_tempo > 0  # it IS the timed disarm now
 		"narashimha": return narashimha_tempo > 0
 		"polymorph": return polymorph_tempo > 0
+		# Statuses applied outside apply_debuff (announce_debuff):
+		"taunt": return taunt_tempo > 0
+		"fear": return fear_tempo > 0
+		"tree": return tree_tempo > 0
+		"exposed": return is_exposed
+		"wear_down": return wear_down_attacks > 0
+		"lowered_defense": return get_phys_defense_debuff_stacks() > 0
+		"frostbitten": return int(get_meta(NewCardsH.BITTEN, 0)) > 0
+		"zone_weaken": return zone_weakened
 	return false
+
+## The statuses that are applied outside apply_debuff — they need a taunter,
+## a fear source, a percent, a card's own clock — announce themselves here, so
+## every debuff_applied listener (Wither, Prey on the Weak, the Polymorph
+## check, Pop Rocks…) sees them like any other debuff. `was_new` is whether
+## the enemy lacked this status before it landed.
+func announce_debuff(debuff_name: String, value: int, was_new: bool) -> void:
+	last_debuff_was_new = was_new
+	debuff_applied.emit(self, debuff_name, value)
+
+## Territorial Mark's blue smoke: main refreshes this every tick; stepping
+## into the smoke is a debuff landing, staying in it is not.
+func set_zone_weakened(inside: bool) -> void:
+	if inside == zone_weakened:
+		return
+	var was_new: bool = weaken_stacks <= 0
+	zone_weakened = inside
+	if inside:
+		announce_debuff("zone_weaken", 1, was_new)
 
 # Whether the most recent apply_debuff added a debuff type the enemy did not
 # already have (read by Prey on the Weak, which triggers on unique debuffs only).
@@ -7816,10 +7873,10 @@ func apply_debuff(debuff_name: String, value: int) -> void:
 			and debuff_name != Card.active_element_remap:
 		print("[%s] Feral Evocation: %s becomes %s" % [enemy_name, debuff_name, Card.active_element_remap])
 		debuff_name = Card.active_element_remap
-	# Elixir: poison from a card played under Elixir heals instead.
-	if debuff_name == "poison" and Card.elixir_poison_heals and value > 0:
-		_regenerate(value)
-		print("[%s] Elixir: %d poison became healing" % [enemy_name, value])
+	# Elixir: poison a card played under Elixir would land here is never
+	# applied; it heals the caster and their allies instead (not this enemy).
+	if debuff_name == "poison" and Card.elixir_convert_poison(value):
+		print("[%s] Elixir: %d poison became healing for the caster's side" % [enemy_name, value])
 		return
 	last_debuff_was_new = not has_debuff_type(debuff_name)
 	match debuff_name:
@@ -7916,6 +7973,40 @@ func apply_debuff(debuff_name: String, value: int) -> void:
 			polymorph_tempo = max(polymorph_tempo, maxi(1, ceili(value / 5.0)))
 			chosen_action = {}
 			print("[%s] POLYMORPH! A pig for %d cycle(s) — walk and bite only" % [enemy_name, polymorph_tempo])
+		# The announce_debuff statuses: through here they only take "+value
+		# charges" (Wither) onto one already running — a fresh one needs its
+		# own entry point (apply_taunt, apply_fear, …). Timers gain value
+		# tempo, Wear Down value more attacks, Lowered Defense value stacks on
+		# its strongest group; zone Weaken becomes value real Weaken stacks
+		# (as Territorial Death does). Exposed has nothing to add: it lasts
+		# until the enemy gains armor.
+		"taunt":
+			if taunt_tempo > 0:
+				taunt_tempo += value
+		"fear":
+			if fear_tempo > 0:
+				fear_tempo += value
+		"tree":
+			if tree_tempo > 0:
+				tree_tempo += value
+		"wear_down":
+			if wear_down_attacks > 0:
+				wear_down_attacks += value
+		"lowered_defense":
+			var ld_best: Dictionary = {}
+			for g in phys_defense_groups:
+				if int(g["stacks"]) > 0 and (ld_best.is_empty() or float(g["percent"]) > float(ld_best["percent"])):
+					ld_best = g
+			if not ld_best.is_empty():
+				ld_best["stacks"] = int(ld_best["stacks"]) + value
+		"frostbitten":
+			var fb_left: int = int(get_meta(NewCardsH.BITTEN, 0))
+			if fb_left > 0:
+				set_meta(NewCardsH.BITTEN, fb_left + value)
+		"zone_weaken":
+			weaken_stacks += value
+		"exposed":
+			pass
 		_:
 			print("[%s] Unknown debuff: %s" % [enemy_name, debuff_name])
 	debuff_applied.emit(self, debuff_name, value)

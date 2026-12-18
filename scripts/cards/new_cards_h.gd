@@ -57,9 +57,11 @@ static func world_effects(main, card: Card, target, mouse_pos: Vector3) -> bool:
 			_frost_armor(main, target)
 		"frostbitten":
 			if _alive_enemy(target):
+				var fb_new: bool = int(target.get_meta(BITTEN, 0)) <= 0
 				target.set_meta(BITTEN, BITTEN_TEMPO)  # a recast restarts the 15
 				target._update_status_indicators()
 				main.add_battle_log("Frostbitten: %s takes 30%% more from Cold for %d tempo" % [target.enemy_name, BITTEN_TEMPO], Color(0.5, 0.8, 1.0))
+				target.announce_debuff("frostbitten", BITTEN_TEMPO, fb_new)
 		"shatter":
 			_shatter(main, target)
 		"sculpture":

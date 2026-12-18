@@ -62,16 +62,13 @@ func _initialize() -> void:
 	bm.consume_poisoned_blood()
 	_check(not bm.has_poisoned_blood(), "Poisoned Blood gone after 2 heals")
 
-	# --- Elixir: poison tick heals and burns a stack ---
-	stats.elixir_stacks = 1
-	stats.current_health = 5
+	# --- Elixir never touches poison already on a character ---
+	stats.elixir_tempo = PlayerStats.ELIXIR_TEMPO
+	stats.current_health = 50
 	dm.apply_debuff(Debuff.create(Debuff.DebuffType.POISON, 2, 15))
 	dm.process_dot_tick()
-	_check(stats.current_health > 5, "Elixir healed the poison tick (heal bonuses may scale it)")
-	_check(stats.elixir_stacks == 0, "Elixir stack burned")
-	var hp_after_heal = stats.current_health
-	dm.process_dot_tick()
-	_check(stats.current_health < hp_after_heal, "Poison hurts again once Elixir is spent")
+	_check(stats.current_health < 50, "a poison tick still hurts while Elixir is up")
+	stats.elixir_tempo = 0
 	dm.clear_all_debuffs()
 
 	# --- Bleed: 1 damage per tile, stacks fall with damage ---
