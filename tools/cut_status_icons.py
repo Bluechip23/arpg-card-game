@@ -39,6 +39,10 @@ DARK_FOR = {
     "repelled_block": 80,  # a dark navy ground (up to ~72) between the field lines
     "the_ledger": 6,      # dark pixel art: cover shading and outlines down to ~7
     "understanding": 6,   # the legs' shadows, and the dark inside of the halo
+    "shield_ready": 6,    # the shield's dark navy field
+    "brace": 6,           # the badger shield's navy, and the shadow between the two
+    "rolling_flame": 6,   # the dark seams in the fire, and the rocks' outlines
+    "speed_force": 30,    # a dark maroon ground (~8), not black
 }
 HAZE_FOR = {  # a dark red haze in the ground: pixels under DARK with green below
     "raged_circulation": 0.2,  # this share of red count as ground (haze g/r ~0,
@@ -70,8 +74,6 @@ BLANK = {
     "enchanted_quiver": [(0, 0, 310, 74), (0, 90, 150, 380)],
 }
 TILE = {  # full scenes with no ground to key out: a square crop, kept opaque
-    "rolling_flame": (420, 60, 1220, 860),  # the fireball and its trail
-    "speed_force": (0, 10, 1199, 1209),     # the sword's ring down to the trainers
 }
 BLANK_BLUE = {  # boxes where only the bluish pixels (blue over red) are blanked:
     "enchanted_quiver": [(300, 0, 450, 66)],  # the blue bar behind the fletchings
