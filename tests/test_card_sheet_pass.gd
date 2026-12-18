@@ -153,14 +153,20 @@ func _run() -> void:
 	stats.empowered_cards_remaining = 0
 	dm.hand.clear()
 
-	print("-- Elixir: your poison cards heal instead --")
+	print("-- Elixir: your poison cards heal you instead --")
 	Card.create_by_id("elixir").execute(null, stats, dm, 0.0, 0.0, bm)
 	if dummy:
 		dummy.poison_stacks = 0
 		dummy.current_health = maxi(1, dummy.max_health - 40)
 		var dhp: int = dummy.current_health
+		stats.current_health = maxi(1, stats.max_health - 40)
+		var shp: int = stats.current_health
+		var ex_hook: Callable = Card.elixir_heal_party
+		Card.elixir_heal_party = Callable()  # no party here: the caster is healed
 		Card.create_by_id("hemotoxins").execute(dummy, stats, dm, 0.0, 0.0, bm)
-		_check(dummy.poison_stacks == 0 and dummy.current_health > dhp, "a poison card under Elixir heals its target")
+		Card.elixir_heal_party = ex_hook
+		_check(dummy.poison_stacks == 0 and dummy.current_health <= dhp, "a poison card under Elixir neither poisons nor heals the enemy")
+		_check(stats.current_health > shp, "it heals the caster instead (%d -> %d)" % [shp, stats.current_health])
 	Card.elixir_poison_heals = false
 	stats.elixir_tempo = 0
 	if dummy:

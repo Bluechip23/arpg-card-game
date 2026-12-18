@@ -803,9 +803,27 @@ func clear_temp_mods() -> void:
 # ("" = off). Main sets it around the play; Enemy.apply_debuff reads it.
 static var active_element_remap: String = ""
 # Elixir: while the playing character's Elixir is up, the poison this play
-# would apply heals its target instead. Set by execute() for every play;
-# main clears it once the play's world effects resolve.
+# would apply — to an enemy or anyone else — is not applied; it heals the
+# caster and their allies instead (designer, 2026-12-18). Poison already on a
+# character is untouched. Set by execute() for every play; main clears it
+# once the play's world effects resolve.
 static var elixir_poison_heals: bool = false
+## Who the converted poison heals: main points this at its party heal (the
+## caster and every ally). Unset (a test without main), the caster's own stats
+## are healed instead.
+static var elixir_heal_party: Callable = Callable()
+static var elixir_caster_stats: PlayerStats = null
+
+## Elixir: `amount` poison this play would have applied becomes `amount`
+## healing for the caster and their allies. Returns true when it converted.
+static func elixir_convert_poison(amount: int) -> bool:
+	if not elixir_poison_heals or amount <= 0:
+		return false
+	if elixir_heal_party.is_valid():
+		elixir_heal_party.call(amount)
+	elif elixir_caster_stats != null:
+		elixir_caster_stats.heal(amount)
+	return true
 ## The CASTER's buff manager while a card resolves on an ally's stats
 ## (DeckManager.execute_deferred_card): Poisoned Blood rides the caster, so a
 ## heal aimed at an ally must read the caster's charges, not the ally's.
@@ -888,16 +906,33 @@ func get_on_self_bonus() -> Dictionary:
 		return slotted_in_item.get_on_self_bonus_for(self)  # neutral in a vanilla slot
 	return {"damage": 0, "block": 0, "heal": 0, "mana_reduction": 0}
 
+## The debuff kinds count_debuff_kinds reads off an Enemy (has_debuff_type
+## keys). Weaken counts once whether it is stacks or Territorial Mark's zone.
+## Exposed and Tree are states, not debuffs, and are not counted.
+const DEBUFF_KIND_KEYS := ["burn", "cold", "poison", "shock", "bleed", "vulnerable", "slow",
+	"choke_dot", "stun", "silenced", "root", "disarmed", "marked", "cursed", "narashimha",
+	"taunt", "fear", "wear_down", "lowered_defense", "frostbitten"]
+
 ## How many KINDS of debuff an enemy is carrying — stacks within one kind count
 ## once (Song of a Swords Sing: "1 burn, 1 frost, 1 disarm = 3; 3 disarm = 1").
+## Polymorph's "5th distinct debuff" and The Tenderizer read it too.
 static func count_debuff_kinds(enemy) -> int:
 	if enemy == null:
 		return 0
 	var kinds := 0
+	if enemy.has_method("has_debuff_type"):
+		for key in DEBUFF_KIND_KEYS:
+			if enemy.has_debuff_type(key):
+				kinds += 1
+		if enemy.has_debuff_type("weaken") or enemy.has_debuff_type("zone_weaken"):
+			kinds += 1
+		return kinds
+	# A stand-in without has_debuff_type (tests): read the stack fields.
 	for field in ["burn_stacks", "cold_stacks", "poison_stacks", "shock_stacks",
 			"bleed_stacks", "vulnerable_stacks", "weaken_stacks", "slow_stacks",
 			"choke_dot_stacks", "disarmed_attacks", "stun_tempo", "silenced_tempo",
-			"rooted_tempo", "frozen_tempo", "disarmed_tempo", "marked_tempo"]:
+			"rooted_tempo", "disarmed_tempo", "marked_tempo", "cursed_tempo",
+			"narashimha_tempo", "taunt_tempo", "fear_tempo"]:
 		if field in enemy and int(enemy.get(field)) > 0:
 			kinds += 1
 	return kinds
@@ -1557,6 +1592,7 @@ func execute(target, player_stats: PlayerStats = null, deck_manager = null, dama
 	# included) picks it up. main reads draw_empowered for the damage it deals
 	# in world effects and clears the mark once they resolve.
 	Card.elixir_poison_heals = player_stats != null and player_stats.elixir_tempo > 0
+	Card.elixir_caster_stats = player_stats
 	# Poisoned Blood: a heal card spends one charge and every heal it performs
 	# becomes damage for this play.
 	PlayerStats.heal_to_damage = false
@@ -3675,13 +3711,14 @@ func _execute_poisoned_blood(player_stats: PlayerStats, buff_mgr: BuffManager = 
 	print("[CARD] Poisoned Blood! Your next 5 heal cards deal damage instead")
 
 func _execute_elixir(player_stats: PlayerStats, buff_mgr: BuffManager = null) -> void:
-	# For the next 25 tempo, the poison your cards apply heals instead.
+	# For the next 25 tempo, the poison your cards apply heals you and your
+	# allies instead (Card.elixir_convert_poison).
 	if player_stats:
 		player_stats.elixir_tempo = maxi(player_stats.elixir_tempo, PlayerStats.ELIXIR_TEMPO)
 	# Surface it as a visible active effect in the buff bar.
 	if buff_mgr:
 		buff_mgr.sync_flag_buffs()
-	print("[CARD] Elixir! Your poison cards heal instead for 25 tempo")
+	print("[CARD] Elixir! For 25 tempo your poison heals you and your allies instead")
 
 func _execute_shadows(player_stats: PlayerStats, buff_mgr: BuffManager = null) -> void:
 	if buff_mgr:

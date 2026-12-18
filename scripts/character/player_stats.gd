@@ -244,8 +244,7 @@ func get_chance_boost() -> float:
 	if has_skill_tree_passive("tricks_of_death"):
 		total += float(PassiveScaling.value("tricks_of_death", "chance", get_passive_level("tricks_of_death")))
 	return total
-var elixir_stacks: int = 0  # Elixir: next N poison ticks heal instead of hurting (1 stack per tick)
-var elixir_tempo: int = 0   # Elixir card: while > 0, any poison applied to you heals you instead
+var elixir_tempo: int = 0   # Elixir card: while > 0, the poison your cards would apply heals you and your allies instead
 const ELIXIR_TEMPO := 25    # the Elixir card's window (the span its old 5 ticks covered)
 # Legacy Blind flags. Blind is a stack-clocked debuff on the DebuffManager now
 # (Debuff.DebuffType.BLIND, 80% miss while any stack remains) and nothing sets
@@ -2311,9 +2310,8 @@ func heal(amount: int, from_ally: bool = false, sanguine_applied: bool = false) 
 		amount = kept
 		print("[STATS] Curse of the Living: heal halved to %d, %d to each ally" % [kept, curse_share])
 	var boosted_amount := get_effective_heal_amount(amount)
-	# Poison: a quarter of every heal is lost — unless this character's poison
-	# is being turned to healing (Elixir), which carries none of the cut.
-	if poison_heal_cut > 0.0 and elixir_stacks <= 0 and boosted_amount > 0:
+	# Poison: a quarter of every heal is lost.
+	if poison_heal_cut > 0.0 and boosted_amount > 0:
 		boosted_amount = floori(boosted_amount * (1.0 - poison_heal_cut))
 	var old_health_pct := get_health_percent()
 

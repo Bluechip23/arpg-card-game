@@ -45,11 +45,11 @@ func apply_debuff(debuff: Debuff) -> void:
 		print("[DEBUFF] Negated %s (%d negation(s) left)" % [Debuff.DebuffType.keys()[debuff.debuff_type], negate_next])
 		debuff_negated.emit(debuff)
 		return
-	# Elixir: poison from a card played under Elixir heals instead.
-	if debuff.debuff_type == Debuff.DebuffType.POISON and Card.elixir_poison_heals and owner_stats:
-		var ex_heal: int = maxi(1, debuff.value)
-		_heal_uncut(ex_heal)
-		print("[DEBUFF] Elixir: %d poison became %d healing" % [debuff.value, ex_heal])
+	# Elixir: poison a card played under Elixir would put on a friendly unit
+	# is never applied; it heals the caster and their allies instead. Enemy
+	# poison is fenced off by Enemy._apply_player_debuff.
+	if debuff.debuff_type == Debuff.DebuffType.POISON and Card.elixir_convert_poison(maxi(1, debuff.value)):
+		print("[DEBUFF] Elixir: %d poison became healing for the caster's side" % debuff.value)
 		return
 	# Stack-driven debuffs never expire by the shared timer. Burn, Poison,
 	# Bleed and Weighted burn their stacks by what they react to (their
@@ -236,20 +236,14 @@ func process_dot_tick() -> Dictionary:
 			remove_debuff(Debuff.DebuffType.BURN)
 			print("[DEBUFF] Burn expired (0 stacks)")
 
-	# Poison: deal value damage, then lose 1 poison. Elixir flips a tick to
-	# healing and burns one Elixir stack per converted tick.
+	# Poison: deal value damage, then lose 1 poison. (Elixir never touches
+	# poison already on a character — designer, 2026-12-18.)
 	var poison_damage := 0
 	var poison = get_debuff(Debuff.DebuffType.POISON)
 	if poison:
-		if owner_stats and "elixir_stacks" in owner_stats and owner_stats.elixir_stacks > 0:
-			_heal_uncut(poison.value)
-			owner_stats.elixir_stacks -= 1
-			dot_ticked.emit("Elixir", poison.value, "Poison turned to healing")
-			print("[DEBUFF] Elixir: Poison healed %d instead! (%d stack(s) left)" % [poison.value, owner_stats.elixir_stacks])
-		else:
-			poison_damage = poison.value
-			dot_ticked.emit("Poison", poison.value, "%d next tick" % (poison.value - 1) if poison.value > 1 else "last tick")
-			print("[DEBUFF] Poison deals %d damage" % poison.value)
+		poison_damage = poison.value
+		dot_ticked.emit("Poison", poison.value, "%d next tick" % (poison.value - 1) if poison.value > 1 else "last tick")
+		print("[DEBUFF] Poison deals %d damage" % poison.value)
 		poison.value -= 1
 		poison._set_name_and_description()
 		if poison.value <= 0:
@@ -273,21 +267,13 @@ func process_dot_tick() -> Dictionary:
 ## Burn's and Poison's standing riders, kept on the carrier's stats where
 ## take_damage and heal read them: Burn lowers every resistance by
 ## Debuff.BURN_RESIST_PER_STACK percent per stack; Poison cuts healing by
-## Debuff.POISON_HEAL_CUT (PlayerStats.heal drops the cut while the carrier's
-## poison is being turned to healing — Elixir stacks).
+## Debuff.POISON_HEAL_CUT.
 func _sync_owner_riders() -> void:
 	if owner_stats == null or not ("burn_resist_drop" in owner_stats):
 		return
 	var burn = get_debuff(Debuff.DebuffType.BURN)
 	owner_stats.burn_resist_drop = burn.value * Debuff.BURN_RESIST_PER_STACK if burn else 0.0
 	owner_stats.poison_heal_cut = Debuff.POISON_HEAL_CUT if has_debuff(Debuff.DebuffType.POISON) else 0.0
-
-## A heal that poison became (Elixir): it carries none of Poison's healing cut.
-func _heal_uncut(amount: int) -> void:
-	var cut: float = owner_stats.poison_heal_cut
-	owner_stats.poison_heal_cut = 0.0
-	owner_stats.heal(amount)
-	owner_stats.poison_heal_cut = cut
 
 ## Advance timed debuff durations — and the stack-clocked debuffs' own
 ## clocks — by raw tempo. Called on every tempo advance (any amount), so

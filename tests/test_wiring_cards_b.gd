@@ -379,10 +379,13 @@ func _t_elixir() -> void:
 	_check(_costs(r, 10, 2), "Elixir costs 10 mana / 2 tempo (%s)" % _cost_str(r))
 	_check(stats.elixir_tempo == 25 - 1, "Elixir opens a 25-tempo window (%d left a tick later)" % stats.elixir_tempo)
 	var en := _spawn(Vector2i(1, 0))
-	en.current_health = 500
+	en.current_health = 400
+	stats.current_health = stats.max_health - 60
+	var hp_before: int = stats.current_health
 	var hemo := Card.create_by_id("hemotoxins")
 	_play(hemo, en)
-	_check(en.poison_stacks == 0 and en.current_health > 500, "poison a card applies under Elixir heals its target instead (%d hp, %d poison)" % [en.current_health, en.poison_stacks])
+	_check(en.poison_stacks == 0 and en.current_health <= 400, "poison a card would apply under Elixir never lands, and the enemy is not healed (%d hp, %d poison)" % [en.current_health, en.poison_stacks])
+	_check(stats.current_health > hp_before, "it heals you instead (%d -> %d)" % [hp_before, stats.current_health])
 	_drain()
 	tm.add_tempo(25)
 	_check(stats.elixir_tempo == 0, "the window closes after 25 tempo")

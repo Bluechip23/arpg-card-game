@@ -617,6 +617,7 @@ func _ready() -> void:
 	add_child(player2_ui)
 
 	NewCardsB.connect_main(self)  # sheet batch B; ahead of _on_hand_updated on purpose
+	Card.elixir_heal_party = _elixir_heal_party  # Elixir: converted poison heals the caster's side
 	deck_manager.hand_updated.connect(_on_hand_updated)
 	deck_manager.deck_shuffled.connect(_on_deck_shuffled)
 	deck_manager.greedy_cheese_added.connect(func(_c): add_battle_log(
@@ -4845,6 +4846,23 @@ func _all_allies() -> Array:
 			out.append(p)
 	return out
 
+## Elixir (designer, 2026-12-18): poison the caster's card would have applied
+## heals the caster and every ally by that much instead — one heal per
+## application, so a poison that would land on three enemies heals three times.
+func _elixir_heal_party(amount: int) -> void:
+	if amount <= 0:
+		return
+	var healed := 0
+	for ally in _all_allies():
+		if not ally.has_method("get_stats"):
+			continue
+		var a_stats = ally.get_stats()
+		if a_stats and a_stats.current_health > 0:
+			a_stats.heal(amount)
+			healed += 1
+	if healed > 0:
+		add_battle_log("Elixir: %d poison became %d healing for you and your allies" % [amount, amount], Color(0.3, 0.9, 0.5))
+
 ## Friendly summons and pets on the board (worms, Frankensteins, wolves,
 ## skeletons, spirit bows, the penguin): "allies" for card text too, though
 ## they are not Player nodes. Only the living, healable ones are returned.
@@ -6440,6 +6458,10 @@ var _polymorph_firing: bool = false  # Guard: Polymorph's own debuff must not re
 var _reapers_taking_firing: bool = false  # Guard: Reaper's Taking's damage must not re-trigger it
 var _enemy_melee_state: Dictionary = {}  # Territorial Death: tracks enemy melee range state
 
+## Wither skips these without spending its cooldown: a "+1 charge" means
+## nothing on them (Exposed lasts until the enemy gains armor again).
+const WITHER_NOTHING_TO_ADD := ["exposed"]
+
 func _on_enemy_debuff_applied(enemy: Enemy, debuff_name: String, value: int) -> void:
 	# Capture "was this a NEW debuff type on the enemy" before the riders below
 	# (Harnessed Sun / Elemental Conclusion / Wither) re-apply and overwrite the flag.
@@ -6471,7 +6493,7 @@ func _on_enemy_debuff_applied(enemy: Enemy, debuff_name: String, value: int) -> 
 				_elemental_conclusion_applying = false
 	# Cory: Wither — +1 charge to the applied debuff, on a rank-scaled tempo
 	# cooldown (15..1; guarded against recursion)
-	if not _wither_applying:
+	if not _wither_applying and debuff_name not in WITHER_NOTHING_TO_ADD:
 		var stats = player.get_stats()
 		if stats and stats.has_skill_tree_passive("wither"):
 			var wither_cd: int = PassiveScaling.value("wither", "cooldown", stats.get_passive_level("wither"))
@@ -12091,7 +12113,7 @@ func _clear_mark_zones() -> void:
 	_mark_zones.clear()
 	if enemy_spawner:
 		for e in enemy_spawner.get_living_enemies():
-			e.zone_weakened = false
+			e.set_zone_weakened(false)
 
 ## Age the mark zones, then refresh which enemies stand in the blue smoke.
 ## zone_weakened is a persistent no-stack Weaken that lifts on leaving.
@@ -12116,7 +12138,7 @@ func _update_mark_zones(amount: int) -> void:
 				if cell in z["cells"]:
 					inside = true
 					break
-			e.zone_weakened = inside
+			e.set_zone_weakened(inside)
 
 # ---- Magma Spider: Fire Web ----
 # sheet: "create a web of fire on the ground, while in it the player is
@@ -14789,6 +14811,7 @@ func _apply_card_world_effects_inner(card: Card, target) -> void:
 	card.draw_empowered = false
 	NewCardsD.end_feint(card)  # Feint's rider is spent with the play, like Empower's
 	Card.elixir_poison_heals = false
+	Card.elixir_caster_stats = null
 	PlayerStats.heal_to_damage = false
 	var pm_t = card.premeditated_target
 	card.premeditated_target = null

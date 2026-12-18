@@ -4,8 +4,8 @@ extends SceneTree
 ## enemies and players, driven on a bare grid (no main.tscn):
 ##  - Both tick every 2 tempo, counted from when the first stack lands.
 ##  - Poison deals its stacks and loses 1 (20, 19, 18...); while poisoned,
-##    healing is cut 25% — but poison turned to healing (Elixir) heals in
-##    full and carries none of the cut.
+##    healing is cut 25%. Elixir leaves poison already on a character alone;
+##    poison a card would apply under it heals the caster's side instead.
 ##  - Burn deals its stacks + 3 and 2 more that lands on armor (on health
 ##    when there is none), then 5 stacks are used up; each stack lowers every
 ##    resistance by 0.5%, and the tick is not raised by its own drop.
@@ -265,26 +265,39 @@ func _test_player_burn() -> void:
 	_clear_units()
 
 func _test_elixir() -> void:
-	print("--- Poison turned to healing carries none of the cut ---")
+	print("--- Elixir leaves poison already on you alone ---")
 	var p := _unit(Vector2i(0, 0))
 	p.stats.base_intelligence = 0  # no flat heal bonus: heals read as written
 	p.dm.apply_debuff(Debuff.create(Debuff.DebuffType.POISON, 10, 15))
-	p.stats.elixir_stacks = 1
+	p.stats.elixir_tempo = PlayerStats.ELIXIR_TEMPO
 	p.stats.current_health = 100
 	p.dm.advance_time(2)
-	_check(p.hp() == 110 and p.stats.elixir_stacks == 0, "the Elixir tick heals the full 10 (%d)" % (p.hp() - 100))
-	# While Elixir stacks are up, other healing is not cut either.
-	p.stats.elixir_stacks = 1
+	_check(p.hp() == 90, "the poison already on you still ticks for 10 under Elixir (%d)" % (100 - p.hp()))
 	p.stats.current_health = 100
 	p.stats.heal(100)
-	_check(p.hp() == 200, "with poison turning to healing, a 100 heal heals 100 (%d)" % (p.hp() - 100))
-	p.stats.elixir_stacks = 0
-	p.stats.heal(100)
-	_check(p.hp() == 275, "Elixir spent: the cut is back (%d)" % (p.hp() - 200))
-	# Poison from a card played under Elixir heals at once, in full.
+	_check(p.hp() == 175, "and your heals keep the poison cut (%d)" % (p.hp() - 100))
+	# Poison a card would apply under Elixir is never applied: it heals the
+	# caster's side (here, with no main, the caster) — a normal heal, so the
+	# poison already on the caster still cuts it.
+	var party_hook: Callable = Card.elixir_heal_party
+	Card.elixir_heal_party = Callable()
+	Card.elixir_caster_stats = p.stats
 	p.stats.current_health = 100
+	var before: int = p.dm.get_debuff(Debuff.DebuffType.POISON).value
 	Card.elixir_poison_heals = true
 	p.dm.apply_debuff(Debuff.create(Debuff.DebuffType.POISON, 8, 15))
 	Card.elixir_poison_heals = false
-	_check(p.hp() == 108, "poison applied under Elixir heals its full 8 on a poisoned carrier (%d)" % (p.hp() - 100))
+	_check(p.dm.get_debuff(Debuff.DebuffType.POISON).value == before, "no poison is added (%d -> %d)" % [before, p.dm.get_debuff(Debuff.DebuffType.POISON).value])
+	_check(p.hp() == 106, "the 8 heals as 6 through the poison cut (%d)" % (p.hp() - 100))
+	# An enemy's poison that lands mid-play (the Sewer Cobra's poison-back)
+	# is not the caster's: it poisons as usual.
+	var cobra := _enemy(Enemy.EnemyType.DUMMY, Vector2i(1, 0))
+	Card.elixir_poison_heals = true
+	cobra._apply_player_debuff(p, Debuff.create(Debuff.DebuffType.POISON, 3, 15))
+	Card.elixir_poison_heals = false
+	_check(p.dm.get_debuff(Debuff.DebuffType.POISON).value == before + 3, "an enemy's poison mid-play still poisons (%d -> %d)" % [before, p.dm.get_debuff(Debuff.DebuffType.POISON).value])
+	cobra.queue_free()
+	Card.elixir_heal_party = party_hook
+	Card.elixir_caster_stats = null
+	p.stats.elixir_tempo = 0
 	_clear_units()

@@ -68,6 +68,9 @@ func _run() -> void:
 	_t_energy_barrier()
 	_t_prey_on_the_weak()
 	_t_wither()
+	_t_wither_announced()
+	_t_debuff_kinds_announced()
+	_t_blood_hunter()
 	_t_budding()
 	_t_eat()
 	_t_expel_negativity()
@@ -590,6 +593,110 @@ func _t_wither() -> void:
 			_advance(1)
 		e.apply_debuff("burn", 1)
 		_check(e.burn_stacks == 2, "Wither r%d: after %d tempo it adds +1 again, on any debuff (tempo gated)" % [r, cd])
+
+## The statuses applied outside apply_debuff now land as debuffs too: Wither
+## gives each a charge (designer, 2026-12-18: "fix the Wither misses").
+func _clear_announced(e: Enemy) -> void:
+	e.taunt_tempo = 0
+	e.taunt_target = null
+	e.fear_tempo = 0
+	e.fear_source = null
+	e.wear_down_attacks = 0
+	e.attack_reduction = 0
+	e.phys_defense_groups.clear()
+	e.cursed_tempo = 0
+	e.narashimha_tempo = 0
+	e.narashimha_heal_cap = -1
+	e.zone_weakened = false
+	e.is_exposed = false
+	if e.has_meta(NewCardsH.BITTEN):
+		e.remove_meta(NewCardsH.BITTEN)
+
+func _t_wither_announced() -> void:
+	print("-- Wither on Taunt, Fear, Wear Down, Lowered Defense, Frostbitten, zone Weaken, Exposed --")
+	_only("wither", 15)
+	_fresh()
+	var w: Enemy = dummies[0]
+	_clear_announced(w)
+	stats.st_wither_last_tempo = -1000
+	w.apply_taunt(main.player, 5)
+	_check(w.taunt_tempo == 6, "Taunt 5 + Wither's charge = 6 tempo (%d)" % w.taunt_tempo)
+	stats.st_wither_last_tempo = -1000
+	w.apply_fear(main.player, 5)
+	_check(w.fear_tempo == 6, "Fear 5 + Wither's charge = 6 tempo (%d)" % w.fear_tempo)
+	stats.st_wither_last_tempo = -1000
+	w.apply_wear_down()
+	_check(w.wear_down_attacks == Enemy.WEAR_DOWN_ATTACKS + 1, "Wear Down holds one attack longer (%d)" % w.wear_down_attacks)
+	stats.st_wither_last_tempo = -1000
+	w.apply_phys_defense_debuff(10.0, 2)
+	_check(w.get_phys_defense_debuff_stacks() == 3, "Lowered Defense 2 stacks + 1 (%d)" % w.get_phys_defense_debuff_stacks())
+	stats.st_wither_last_tempo = -1000
+	w.set_meta(NewCardsH.BITTEN, 15)
+	w.announce_debuff("frostbitten", 15, true)
+	_check(int(w.get_meta(NewCardsH.BITTEN, 0)) == 16, "Frostbitten 15 + 1 tempo (%d)" % int(w.get_meta(NewCardsH.BITTEN, 0)))
+	stats.st_wither_last_tempo = -1000
+	w.set_zone_weakened(true)
+	_check(w.weaken_stacks == 1, "stepping into Territorial Mark's smoke: Wither's charge is a real Weaken stack (%d)" % w.weaken_stacks)
+	stats.st_wither_last_tempo = -1000
+	w.set_zone_weakened(true)
+	_check(stats.st_wither_last_tempo == -1000 and w.weaken_stacks == 1, "staying in the smoke lands nothing new")
+	w.announce_debuff("exposed", 1, true)
+	_check(stats.st_wither_last_tempo == -1000, "Exposed has nothing to add: Wither keeps its cooldown")
+	_clear_announced(w)
+	w.weaken_stacks = 0
+
+func _t_debuff_kinds_announced() -> void:
+	print("-- Polymorph's count sees every debuff kind --")
+	_only("budding", 1)  # no debuff riders
+	_fresh()
+	var k: Enemy = dummies[0]
+	_clear_announced(k)
+	_check(Card.count_debuff_kinds(k) == 0, "a clean enemy is 0 kinds")
+	k.apply_debuff("cursed", 5)
+	k.apply_debuff("narashimha", 5)
+	k.apply_taunt(main.player, 5)
+	k.apply_fear(main.player, 5)
+	k.apply_wear_down()
+	k.apply_phys_defense_debuff(10.0, 1)
+	k.set_meta(NewCardsH.BITTEN, 15)
+	k.set_zone_weakened(true)
+	_check(Card.count_debuff_kinds(k) == 8, "Cursed, Narashimha, Taunt, Fear, Wear Down, Lowered Defense, Frostbitten and zone Weaken are 8 kinds (%d)" % Card.count_debuff_kinds(k))
+	k.apply_debuff("weaken", 1)
+	_check(Card.count_debuff_kinds(k) == 8, "Weaken stacks on top of the zone are still one Weaken (%d)" % Card.count_debuff_kinds(k))
+	_clear_announced(k)
+	k.weaken_stacks = 0
+
+func _t_blood_hunter() -> void:
+	print("-- Blood Hunter (constellation): Bleed, +2 per tile --")
+	_only("budding", 1)
+	_fresh()
+	var b: Enemy = dummies[0]
+	b.bleed_stacks = 0
+	var saved_sphere: Array[Dictionary] = stats.sphere_grid_passives.duplicate(true)
+	stats.sphere_grid_passives.clear()
+	# A plain tile of Bleed first, for the baseline.
+	b.bleed_stacks = 2
+	b.is_moving = true
+	b.target_position = b.position
+	var hp0: int = b.current_health
+	b._physics_process(0.016)
+	var plain: int = hp0 - b.current_health
+	b.is_moving = false
+	b.bleed_stacks = 0
+	b.current_health = b.max_health
+	stats.add_sphere_grid_passive({"node_id": -1, "trigger": "on_attack", "effect": "blood_hunter",
+		"value": 0, "chance": 1.0, "description": "Blood Hunter (test: always procs)"})
+	pt._trigger_sphere_passives("on_attack", {"target": b})
+	_check(b.bleed_stacks == ProgressionTriggers.BLOOD_HUNTER_BLEED and b.poison_stacks == 0,
+		"Blood Hunter applies %d Bleed, not Poison (%d bleed, %d poison)" % [ProgressionTriggers.BLOOD_HUNTER_BLEED, b.bleed_stacks, b.poison_stacks])
+	b.is_moving = true
+	b.target_position = b.position
+	var hp1: int = b.current_health
+	b._physics_process(0.016)
+	b.is_moving = false
+	_check(hp1 - b.current_health == plain + 2, "and each tile it bleeds for deals +2 (%d vs %d plain)" % [hp1 - b.current_health, plain])
+	stats.sphere_grid_passives = saved_sphere
+	b.bleed_stacks = 0
 
 func _t_budding() -> void:
 	print("-- Budding --")

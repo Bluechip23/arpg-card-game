@@ -7,8 +7,8 @@ extends RefCounted
 ## Both tick every DOT_TICK_TEMPO tempo, counted from when the first stack
 ## lands.
 ##  - Poison: deals its stacks, then loses 1 (20, 19, 18...). While poisoned
-##    the carrier's healing is cut by POISON_HEAL_CUT — unless its poison is
-##    being turned to healing (Elixir), which carries none of the cut.
+##    the carrier's healing is cut by POISON_HEAL_CUT. (Elixir converts only
+##    poison a card is about to apply; poison already on someone ticks as usual.)
 ##  - Burn: deals its stacks + BURN_FLAT_DAMAGE, and BURN_ARMOR_DAMAGE more
 ##    that lands on armor (on health when there is none), then
 ##    BURN_STACKS_PER_TICK stacks are used up. Each stack lowers every
