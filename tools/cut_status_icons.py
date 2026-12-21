@@ -43,6 +43,7 @@ DARK_FOR = {
     "brace": 6,           # the badger shield's navy, and the shadow between the two
     "rolling_flame": 6,   # the dark seams in the fire, and the rocks' outlines
     "speed_force": 30,    # a dark maroon ground (~8), not black
+    "ward_of_hallow_glass": 12,  # the armour's outline and blue cloth; 6 haloes the gold swirls
 }
 HAZE_FOR = {  # a dark red haze in the ground: pixels under DARK with green below
     "raged_circulation": 0.2,  # this share of red count as ground (haze g/r ~0,
