@@ -4,6 +4,9 @@ extends RefCounted
 ## Every loot-tuning knob in one place, plus the per-act mythic pity system.
 ##
 ## DROP BUDGET (the design math these numbers encode):
+## (The hours here are the old budget; since 2026-12-21 the target is a
+## play-through of about 7 hours — see "The pace of loot" below, which keeps
+## a play-through's finds what they were over the longer road.)
 ## A 30-50h story playthrough should produce ~1,000 item drops and land the
 ## player ~10 mythics — enough for one Lv.3 mythic (7 mythic drops guarantee
 ## one via Mythic Molds) while keeping 3-4 spares for the build. Legendaries
@@ -20,8 +23,10 @@ extends RefCounted
 ## (baseline 0, chests locked too). State lives on CharacterData
 ## (act_mythic_found / act_mythic_kills) so it survives saves, re-entering
 ## acts, and re-running the story on the same character.
-## With base 0.2% + 0.05%/kill the act mythic typically lands around kill
-## ~60 and is near-certain by kill ~150.
+## With base 0.2% + 0.05%/kill the act mythic typically landed around kill
+## ~60 and was near-certain by kill ~150. Both are stretched by pace() below
+## (2026-12-21: twice the creatures, so around kill ~120 and ~300) — the
+## same point along the act's road as before.
 
 # ---- Enemy tiers ------------------------------------------------------------
 # "trash" enemies never roll mythics on their own (the creep still counts
@@ -31,6 +36,18 @@ const TIER_TRASH := "trash"
 const TIER_MID := "mid"
 const TIER_ELITE := "elite"
 const TIER_BOSS := "boss"
+
+# ---- The pace of loot -------------------------------------------------------
+## The world holds DungeonManager.WORLD_SCALE times the creatures it did
+## (designer, 2026-12-21: bigger areas, a play-through of about 7 hours, "adjust
+## the timing of ... finding cards and items"). So that a play-through still
+## finds what it found, only spread over the longer road, everything rolled
+## PER KILL of a roaming creature is thinned by this: EnemySpawner's item,
+## card, culling stone and Holy Water odds and its gold, and the mythic layer
+## below. Bosses (their rooms did not multiply) and chests' contents are not;
+## the number of chests is held by DungeonManager.CHEST_CHANCE.
+static func pace() -> float:
+	return 1.0 / DungeonManager.WORLD_SCALE
 
 # ---- Mythic pity ------------------------------------------------------------
 const MYTHIC_CREEP_BASE: float = 0.002   # chance on the 1st kill of an act
@@ -199,8 +216,10 @@ static func roll_weighted(weights: Dictionary, rng: RandomNumberGenerator = null
 	return weights.keys().back()
 
 ## The mythic-creep chance on the Nth story kill of an act (1-based).
+## Paced: the creep climbs with the share of the act cleared, not the raw
+## count, so the act's mythic lands at the point of the act it always did.
 static func creep_chance(kills: int) -> float:
-	return MYTHIC_CREEP_BASE + MYTHIC_CREEP_STEP * maxi(0, kills - 1)
+	return (MYTHIC_CREEP_BASE + MYTHIC_CREEP_STEP * maxi(0, kills - 1) * pace()) * pace()
 
 ## The mythic chance for this kill given the character's act state.
 ## found = the act's guaranteed mythic has already dropped.
@@ -209,7 +228,7 @@ static func mythic_chance(act: int, found: bool, kills: int, tier: String) -> fl
 		return creep_chance(kills)
 	if act == 1:
 		return 0.0  # act 1 caps at one mythic per character, forever
-	return float(MYTHIC_BASELINE_BY_TIER.get(tier, 0.0))
+	return float(MYTHIC_BASELINE_BY_TIER.get(tier, 0.0)) * (1.0 if tier == TIER_BOSS else pace())
 
 ## Roll the per-kill mythic layer for a story kill, advancing the character's
 ## pity state. Returns true when a mythic should drop from this kill.

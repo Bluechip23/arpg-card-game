@@ -599,6 +599,7 @@ func initialize(gm: GridManager, parent: Node3D, level: int = 1, interior: Strin
 	if interior_kind == "trolllair":
 		_place_troll_hoard()
 	_define_spawn_zones()
+	_add_room_packs()
 
 	# Terrain visuals
 	_build_autotile_ground()
@@ -623,6 +624,126 @@ func initialize(gm: GridManager, parent: Node3D, level: int = 1, interior: Strin
 	print("[DUNGEON] Generated %s (%dx%d): %d rooms, %d chests, %d zones, %d sites" % [
 		get_location_name(), GRID_W, GRID_H, rooms.size(), chest_nodes.size(),
 		spawn_zones.size(), site_nodes.size()])
+
+## How much there is of the world (designer, 2026-12-21: "make the current
+## areas bigger ... one play through about 7 hours", the level reached at
+## the end unchanged). Every explorable map's AREA grows by this — and with
+## it its rooms, packs and chests, which the layouts make from the room they
+## are given — so a clear of the game holds about this many times the
+## creatures it did. The sealed rooms (bosses, guardians, the dojo) keep
+## their size. The pace of levelling and of loot is thinned to match:
+## PlayerStats.XP_PER_LEVEL, CHEST_CHANCE below, EnemySpawner's drop odds.
+## Retune the game's length here.
+const WORLD_SCALE := 2.0
+
+## An ordinary room's chance of a chest, before the world grew: divided by
+## WORLD_SCALE where it is rolled, so the world holds the chests it did.
+const CHEST_CHANCE := 0.55
+
+## A map side grown for WORLD_SCALE (area scales, so a side by its root).
+static func _grown(side: int) -> int:
+	return int(round(side * sqrt(WORLD_SCALE)))
+
+## A count of rooms (chambers, clearings, ledges...) grown for WORLD_SCALE.
+static func _more(count: int) -> int:
+	return int(round(count * WORLD_SCALE))
+
+## Places whose architecture is fixed — the same courts, beds and chapels,
+## each grown — take their share of WORLD_SCALE as further packs in those
+## rooms rather than as more rooms: per place, the packs added for each one
+## it has, per unit of growth (1.0 = a second pack in every lived-in room at
+## WORLD_SCALE 2). The numbers bring each place to about WORLD_SCALE times
+## the creatures it held; the places not listed grow by rooms alone.
+const ROOM_PACK_SHARE := {
+	"citadel": 0.9, "garden": 1.6, "hamlet": 0.45, "sanctum": 0.9, "basilica": 0.55,
+	"library": 0.7, "building": 0.6, "sewer": 0.25, "riven": 0.3, "mountains": 0.15,
+}
+const ROOM_PACK_FLOOR := 28   # open tiles a room needs for each pack in it
+
+## The further packs of ROOM_PACK_SHARE: each stands in a room that already
+## has one, as far from it as the room allows, made of that pack's own kind
+## (never its elite or its boss), and wakes when the player comes near it —
+## so a grown court is met a pack at a time. Own dice; rooms with the most
+## open floor first.
+func _add_room_packs() -> void:
+	var share := float(ROOM_PACK_SHARE.get(interior_kind, 0.0))
+	var base_n := spawn_zones.size()
+	var extra := int(round(base_n * share * (WORLD_SCALE - 1.0)))
+	if extra <= 0:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("packs_w%d_%s" % [world_level, interior_id])
+	var open: Array = []      # per zone: its room's free floor cells
+	for zi in range(base_n):
+		var rect: Rect2i = (spawn_zones[zi]["trigger_rect"] as Rect2i).grow(-1)
+		var cells: Array = []
+		for x in range(rect.position.x, rect.end.x):
+			for z in range(rect.position.y, rect.end.y):
+				var c := Vector2i(x, z)
+				if is_floor(c) and not _reserved.has(c) and not is_water(c) and not is_obstacle(c) and not step_tiles.has(c):
+					cells.append(c)
+		open.append(cells)
+	var order: Array = range(base_n)
+	order.sort_custom(func(a, b): return open[a].size() > open[b].size() if open[a].size() != open[b].size() else a < b)
+	var packs := {}           # zone -> packs standing in its room
+	var made := 0
+	for lap in range(1, 4):
+		for zi in order:
+			if made >= extra:
+				break
+			if int(packs.get(zi, 1)) != lap or open[zi].size() < ROOM_PACK_FLOOR * (lap + 1):
+				continue
+			if _add_pack_beside(zi, open[zi], rng):
+				packs[zi] = lap + 1
+				made += 1
+	print("[DUNGEON] %d further packs in the grown rooms of %s" % [made, get_location_name()])
+
+func _add_pack_beside(zi: int, cells: Array, rng: RandomNumberGenerator) -> bool:
+	var zone: Dictionary = spawn_zones[zi]
+	var kin: Array = (zone["enemy_types"] as Array).filter(func(t):
+		var tier := String(EnemyDefs.DEFS.get(Enemy.EnemyType.keys()[t], {}).get("tier", ""))
+		return tier == "Trash" or tier == "Mid-tier")
+	if kin.is_empty():
+		return false
+	# As far as the room allows from every pack already in it.
+	var taken: Array = []
+	for z in spawn_zones:
+		if (zone["trigger_rect"] as Rect2i).intersects(z["trigger_rect"]):
+			taken.append_array(z["spawn_points"])
+	var far: Array = cells.filter(func(c): return not (c in taken))
+	far.sort_custom(func(a, b):
+		var da := 9999
+		var db := 9999
+		for p in taken:
+			da = mini(da, maxi(absi(a.x - p.x), absi(a.y - p.y)))
+			db = mini(db, maxi(absi(b.x - p.x), absi(b.y - p.y)))
+		return da > db if da != db else (a.x * 1000 + a.y) < (b.x * 1000 + b.y))
+	if far.is_empty():
+		return false
+	var anchor: Vector2i = far[0]
+	var near: Array = far.filter(func(c): return maxi(absi(c.x - anchor.x), absi(c.y - anchor.y)) <= 3)
+	var n := clampi((zone["enemy_types"] as Array).size(), 2, 4)
+	var points: Array = []
+	var types: Array = []
+	while points.size() < n and not near.is_empty():
+		var c: Vector2i = near.pop_at(rng.randi_range(0, near.size() - 1))
+		points.append(c)
+		types.append(kin[rng.randi_range(0, kin.size() - 1)])
+	if points.size() < 2:
+		return false
+	var box := Rect2i(points[0], Vector2i.ONE)
+	for c in points:
+		box = box.expand(c)
+		_reserved[c] = true
+	box.size += Vector2i.ONE   # expand() leaves the far edge outside
+	spawn_zones.append({
+		"trigger_rect": box.grow(4).intersection((zone["trigger_rect"] as Rect2i)),
+		"spawn_points": points,
+		"enemy_types": types,
+		"spawned": false,
+		"beside": zi,
+	})
+	return true
 
 func _set_world_size() -> void:
 	if interior_kind == "labyrinth":
@@ -658,8 +779,8 @@ func _set_world_size() -> void:
 		return
 	if interior_kind == "closet":
 		# Thanatos Closet: a crypt warren bigger than a cave, entered from the west.
-		GRID_W = 46 + world_level * 2
-		GRID_H = 30 + world_level
+		GRID_W = _grown(46 + world_level * 2)
+		GRID_H = _grown(30 + world_level)
 		player_start = Vector2i(3, GRID_H / 2)
 		return
 	if interior_kind == "thanatoshall":
@@ -676,20 +797,20 @@ func _set_world_size() -> void:
 	match interior_kind:
 		"rift":
 			# A long canyon, entered from the west, its far landing east.
-			GRID_W = 60 + world_level * 2
-			GRID_H = 34 + world_level
+			GRID_W = _grown(60 + world_level * 2)
+			GRID_H = _grown(34 + world_level)
 			player_start = Vector2i(3, GRID_H / 2)
 			return
 		"citadel":
 			# A walled fortress: the gate on the west, the throne's doors east.
-			GRID_W = 54 + world_level * 2
-			GRID_H = 36 + world_level
+			GRID_W = _grown(54 + world_level * 2)
+			GRID_H = _grown(36 + world_level)
 			player_start = Vector2i(2, GRID_H / 2)
 			return
 		"ascent":
 			# The Mountain Pass's shape: the foot south-west, the top north-east.
-			GRID_W = 62 + world_level * 2
-			GRID_H = 44 + world_level
+			GRID_W = _grown(62 + world_level * 2)
+			GRID_H = _grown(44 + world_level)
 			player_start = Vector2i(4, GRID_H - 6)
 			return
 		"crucible":
@@ -711,8 +832,8 @@ func _set_world_size() -> void:
 			return
 		"sanctum":
 			# A cruciform temple, its door west, the altar's apse east.
-			GRID_W = 56 + world_level * 2
-			GRID_H = 34 + world_level
+			GRID_W = _grown(56 + world_level * 2)
+			GRID_H = _grown(34 + world_level)
 			player_start = Vector2i(2, GRID_H / 2)
 			return
 		"altar":
@@ -722,8 +843,8 @@ func _set_world_size() -> void:
 			return
 		"garden":
 			# A wide formal garden, its gate west, the grove east.
-			GRID_W = 64 + world_level * 2
-			GRID_H = 40 + world_level
+			GRID_W = _grown(64 + world_level * 2)
+			GRID_H = _grown(40 + world_level)
 			player_start = Vector2i(2, GRID_H / 2)
 			return
 		"font":
@@ -733,8 +854,8 @@ func _set_world_size() -> void:
 			return
 		"spire":
 			# The Mountain Pass's shape: the foot south-west, the top north-east.
-			GRID_W = 62 + world_level * 2
-			GRID_H = 44 + world_level
+			GRID_W = _grown(62 + world_level * 2)
+			GRID_H = _grown(44 + world_level)
 			player_start = Vector2i(4, GRID_H - 6)
 			return
 		"belfry":
@@ -746,8 +867,8 @@ func _set_world_size() -> void:
 			return
 		"causeway":
 			# The Rift's canyon: entered from the west, its far landing east.
-			GRID_W = 60 + world_level * 2
-			GRID_H = 34 + world_level
+			GRID_W = _grown(60 + world_level * 2)
+			GRID_H = _grown(34 + world_level)
 			player_start = Vector2i(3, GRID_H / 2)
 			return
 		"rent":
@@ -757,8 +878,8 @@ func _set_world_size() -> void:
 			return
 		"hamlet":
 			# The Gilded Garden's shape: the lane in west, the far croft east.
-			GRID_W = 64 + world_level * 2
-			GRID_H = 40 + world_level
+			GRID_W = _grown(64 + world_level * 2)
+			GRID_H = _grown(40 + world_level)
 			player_start = Vector2i(2, GRID_H / 2)
 			return
 		"green":
@@ -768,8 +889,8 @@ func _set_world_size() -> void:
 			return
 		"vale":
 			# The Rift's canyon: entered from the west, its far landing east.
-			GRID_W = 60 + world_level * 2
-			GRID_H = 34 + world_level
+			GRID_W = _grown(60 + world_level * 2)
+			GRID_H = _grown(34 + world_level)
 			player_start = Vector2i(3, GRID_H / 2)
 			return
 		"hellmouth":
@@ -779,8 +900,8 @@ func _set_world_size() -> void:
 			return
 		"basilica":
 			# The Sanctum's cross, fallen: its door west, the reliquary's apse east.
-			GRID_W = 56 + world_level * 2
-			GRID_H = 34 + world_level
+			GRID_W = _grown(56 + world_level * 2)
+			GRID_H = _grown(34 + world_level)
 			player_start = Vector2i(2, GRID_H / 2)
 			return
 		"reliquary":
@@ -790,8 +911,8 @@ func _set_world_size() -> void:
 			return
 		"riven":
 			# The Mountain Pass's shape: the foot south-west, the top north-east.
-			GRID_W = 62 + world_level * 2
-			GRID_H = 44 + world_level
+			GRID_W = _grown(62 + world_level * 2)
+			GRID_H = _grown(44 + world_level)
 			player_start = Vector2i(4, GRID_H - 6)
 			return
 		"confluence":
@@ -802,62 +923,65 @@ func _set_world_size() -> void:
 			exit_nudge = Vector3(0, 0, 1)
 			return
 	if interior_kind == "cave" or interior_kind == "graveyard" or interior_kind == "icecave":
-		GRID_W = 36 + world_level * 2
-		GRID_H = 26 + world_level
+		GRID_W = _grown(36 + world_level * 2)
+		GRID_H = _grown(26 + world_level)
 		player_start = Vector2i(3, GRID_H / 2)
 		return
 	if interior_kind == "library":
 		# The Ruined Library: a nave west to east, wings of stacks and reading
 		# rooms either side, the archive across its east end. Entered from the west.
-		GRID_W = 50 + world_level * 2
+		# (One nave: all its growth is length, WORLD_SCALE, as more bays.)
+		GRID_W = _more(50 + world_level * 2) - LIB_ARCHIVE_W
 		GRID_H = 32 + world_level
 		player_start = Vector2i(2, GRID_H / 2)
 		return
 	if interior_kind == "building":
-		GRID_W = 28 + world_level
+		# (One hall with rooms off it: all its growth is length, WORLD_SCALE.)
+		GRID_W = _more(28 + world_level)
 		GRID_H = 18 + world_level / 2
 		player_start = Vector2i(2, GRID_H / 2)
 		return
 	if interior_kind == "sewer":
 		# A long descent: wide enough for a winding network, tall enough for
 		# branching water channels. The player enters at the far west.
-		GRID_W = 56 + world_level * 2
+		# (It is one trunk: all its growth is length, WORLD_SCALE.)
+		GRID_W = _more(56 + world_level * 2)
 		GRID_H = 34 + world_level
 		player_start = Vector2i(3, GRID_H / 2)
 		return
 	if interior_kind == "mountains":
 		# A mountainside climbing up the screen: the trailhead at the foot,
 		# south-west, the summit to the north-east.
-		GRID_W = 62 + world_level * 2
-		GRID_H = 44 + world_level
+		GRID_W = _grown(62 + world_level * 2)
+		GRID_H = _grown(44 + world_level)
 		player_start = Vector2i(4, GRID_H - 6)
 		return
 	if interior_kind == "forest":
 		# A wide, open woodland of clearings and trails — the bright counterpoint
 		# to the sewers. The player enters from a trailhead at the west.
-		GRID_W = 62 + world_level * 2
-		GRID_H = 42 + world_level
+		GRID_W = _grown(62 + world_level * 2)
+		GRID_H = _grown(42 + world_level)
 		player_start = Vector2i(3, GRID_H / 2)
 		return
 	match world_level:
 		1:
-			GRID_W = 70
-			GRID_H = 46
+			GRID_W = _grown(70)
+			GRID_H = _grown(46)
 		2:
-			GRID_W = 80
-			GRID_H = 52
+			GRID_W = _grown(80)
+			GRID_H = _grown(52)
 		3:
-			GRID_W = 90
-			GRID_H = 58
+			GRID_W = _grown(90)
+			GRID_H = _grown(58)
 		4:
-			GRID_W = 100
-			GRID_H = 64
+			GRID_W = _grown(100)
+			GRID_H = _grown(64)
 		5:
-			GRID_W = 110
-			GRID_H = 70
+			GRID_W = _grown(110)
+			GRID_H = _grown(70)
 		_:
-			GRID_W = 70
-			GRID_H = 46
+			GRID_W = _grown(70)
+			GRID_H = _grown(46)
 	player_start = Vector2i(2, GRID_H / 2)
 
 var _graveyard_palette: Dictionary = {}
@@ -2292,7 +2416,7 @@ func _generate_cave_layout() -> void:
 	rooms.append({"rect": _circle_rect(entry_center, 3), "kind": "start", "elev": 0})
 
 	# Chambers scattered through the cave, dug out one tunnel at a time
-	var chamber_count = 5 + world_level
+	var chamber_count = _more(5 + world_level)
 	var prev_center = entry_center
 	var deepest_idx = -1
 	var deepest_x = -1
@@ -2321,7 +2445,7 @@ func _generate_cave_layout() -> void:
 func _place_cave_puddles() -> void:
 	## Scatter shallow water puddles in low spots — small clusters of floor tiles
 	## flagged as water (rendered by _build_autotile_ground).
-	var puddle_count = 6 + world_level * 2
+	var puddle_count = _more(6 + world_level * 2)
 	for _i in range(puddle_count):
 		var cx = _rng.randi_range(3, GRID_W - 3)
 		var cz = _rng.randi_range(3, GRID_H - 3)
@@ -2439,7 +2563,7 @@ func _generate_sewer_layout() -> void:
 	rooms.append({"rect": entry, "kind": "start", "elev": 0})
 
 	# --- Cistern chambers budding off the trunk, alternating above and below. ---
-	var chamber_count = 5 + world_level
+	var chamber_count = _more(5 + world_level)
 	var spacing = maxi(6, (GRID_W - 22) / chamber_count)
 	var arena_i = chamber_count / 2  # the middle cistern is the Rat King's lair
 	for i in range(chamber_count):
@@ -2520,7 +2644,7 @@ func _generate_forest_layout() -> void:
 	rooms.append({"rect": _circle_rect(entry_c, 4), "kind": "start", "elev": 0, "center": entry_c, "radius": 4})
 
 	# Clearings scattered across the woods, joined to the previous one by a trail.
-	var clearing_count = 6 + world_level
+	var clearing_count = _more(6 + world_level)
 	var prev = entry_c
 	var deepest_x = -1
 	var deepest_idx = -1
@@ -2548,7 +2672,7 @@ func _generate_forest_layout() -> void:
 		rooms[deepest_idx]["hill"] = false
 
 	# A few cross-trails between clearings so paths branch and loop.
-	var link_count = 2 + world_level / 2
+	var link_count = _more(2 + world_level / 2)
 	for _l in range(link_count):
 		var a = _rng.randi_range(1, rooms.size() - 1)
 		var b = _rng.randi_range(1, rooms.size() - 1)
@@ -2640,7 +2764,7 @@ func _generate_mountain_layout() -> void:
 	_carve_circle(entry_c, 4)
 	rooms.append({"rect": _circle_rect(entry_c, 4), "kind": "start", "elev": 0, "center": entry_c, "radius": 4})
 	var fields: Array = []
-	var count := 16 + world_level * 2
+	var count := _more(16 + world_level * 2)
 	var prev := entry_c
 	for i in range(count):
 		# Spread west to east, any height: the terraces come from the slope.
@@ -2693,7 +2817,7 @@ func _generate_mountain_layout() -> void:
 	# Outcrops: knolls a terrace higher than the ground round them, a perch
 	# for whatever keeps watch over the pass.
 	var outcrops: Array = []
-	for _o in range(4 + world_level):
+	for _o in range(_more(4 + world_level)):
 		var oc := Vector2i(_rng.randi_range(12, GRID_W - 8), _rng.randi_range(6, GRID_H - 7))
 		if grid[oc.x][oc.y] != Tile.FLOOR or tier[oc.x][oc.y] >= MOUNTAIN_TIERS - 1:
 			continue
@@ -2728,7 +2852,7 @@ func _generate_mountain_layout() -> void:
 
 	_mountain_connect(player_start)
 	# A few more ways up, so the climb is a choice and not one path.
-	for _extra in range(3 + world_level):
+	for _extra in range(_more(3 + world_level)):
 		var cands := _mountain_step_candidates({})
 		if cands.is_empty():
 			break
@@ -3177,29 +3301,43 @@ func _nearest_free_floor(c: Vector2i, avoid: Array) -> Vector2i:
 func _place_closet_site(candidates: Array) -> void:
 	if world_level != 2 or interior_kind != "" or candidates.is_empty():
 		return
-	var pick := -1
-	var best := -1
+	# The east edge is the Ashen Stair's (_place_act2_sites): the room
+	# farthest east is left for it when there is another to take.
+	var edge := -1
 	for room_idx in candidates:
-		var c: Vector2i = rooms[room_idx]["rect"].get_center()
-		var d := absi(c.x - player_start.x) + absi(c.y - player_start.y)
-		if d > best:
-			best = d
-			pick = room_idx
-	var rect: Rect2i = rooms[pick]["rect"]
-	var fp_w := 3
-	var fp_d := 3
-	var fx = clampi(rect.get_center().x - fp_w / 2, rect.position.x + 1, rect.end.x - fp_w - 1)
-	var fz = rect.position.y + 1
-	var footprint: Array = []
-	for x in range(fx, fx + fp_w):
-		for z in range(fz, fz + fp_d):
-			footprint.append(Vector2i(x, z))
-	var entrance = Vector2i(fx + fp_w / 2, fz + fp_d)
-	if not is_floor(entrance) or not _try_block_footprint(footprint):
+		if edge < 0 or rooms[room_idx]["rect"].get_center().x > rooms[edge]["rect"].get_center().x:
+			edge = room_idx
+	# Farthest from the way in first; a room that cannot take the door (its
+	# way in a lava pool) passes it to the next.
+	var order: Array = []
+	for room_idx in candidates:
+		if room_idx != edge or candidates.size() == 1:
+			order.append(room_idx)
+	order.sort_custom(func(p, q):
+		var cp: Vector2i = rooms[p]["rect"].get_center()
+		var cq: Vector2i = rooms[q]["rect"].get_center()
+		var dp := absi(cp.x - player_start.x) + absi(cp.y - player_start.y)
+		var dq := absi(cq.x - player_start.x) + absi(cq.y - player_start.y)
+		if dp != dq:
+			return dp > dq
+		return p < q)
+	for pick in order:
+		var rect: Rect2i = rooms[pick]["rect"]
+		var fp_w := 3
+		var fp_d := 3
+		var fx = clampi(rect.get_center().x - fp_w / 2, rect.position.x + 1, rect.end.x - fp_w - 1)
+		var fz = rect.position.y + 1
+		var footprint: Array = []
+		for x in range(fx, fx + fp_w):
+			for z in range(fz, fz + fp_d):
+				footprint.append(Vector2i(x, z))
+		var entrance = Vector2i(fx + fp_w / 2, fz + fp_d)
+		if not is_floor(entrance) or not _try_block_footprint(footprint):
+			continue
+		candidates.erase(pick)
+		rooms[pick]["kind"] = "site"
+		_create_site("closet", "closet_0", "Thanatos Closet", footprint, entrance, fx, fz, fp_w, fp_d)
 		return
-	candidates.erase(pick)
-	rooms[pick]["kind"] = "site"
-	_create_site("closet", "closet_0", "Thanatos Closet", footprint, entrance, fx, fz, fp_w, fp_d)
 
 func _build_closet_entrance(root: Node3D, fp_w: int, fp_d: int) -> void:
 	## The undead land pack on the burning ground: its skull-mouthed door in
@@ -6262,6 +6400,15 @@ const CF_FLOOR := Rect2i(2, 3, 33, 26)   # x 2..34, z 3..28
 ## Where the final boss will stand — [TBD], empty until the designer names it.
 var confluence_boss_cell := Vector2i(-1, -1)
 var confluence_pillars: Array = []
+## The stand-in for the final boss (designer, 2026-12-21: "final boss
+## stand-in"): the dais's last keepers, [{type, cell}], one elite of each
+## plane — the Earth's wyvern on the dais itself, Hell's ifrit on the fire's
+## side, Heaven's djinn on the fallen side. They are NOT in the room at the
+## door: they take the dais when the last of the gauntlet falls (main:
+## _raise_dais_keepers), and the room opens when they fall. The boss itself
+## stays [TBD]; when it is named it takes confluence_boss_cell and this list
+## goes.
+var confluence_dais_placements: Array = []
 
 func _generate_confluence_layout() -> void:
 	_init_grid_walls()
@@ -6269,6 +6416,7 @@ func _generate_confluence_layout() -> void:
 	blight_tears.clear()
 	confluence_pillars.clear()
 	guardian_placements.clear()
+	confluence_dais_placements.clear()
 	_carve_rect(CF_FLOOR)
 	var cx := CF_FLOOR.get_center().x
 	# The way in from the south (the top of the Heights).
@@ -6313,6 +6461,11 @@ func _generate_confluence_layout() -> void:
 		{"type": Enemy.EnemyType.DJINN, "cell": Vector2i(cx + 4, r3)},
 		{"type": Enemy.EnemyType.CHERUB, "cell": Vector2i(cx + 9, r3 - 1)},
 	]
+	confluence_dais_placements = [
+		{"type": Enemy.EnemyType.WYVERN, "cell": confluence_boss_cell},
+		{"type": Enemy.EnemyType.IFRIT, "cell": confluence_boss_cell + Vector2i(-2, 2)},
+		{"type": Enemy.EnemyType.DJINN, "cell": confluence_boss_cell + Vector2i(2, 2)},
+	]
 	_enforce_border_walls()
 	_sink_unreached()
 
@@ -6347,7 +6500,7 @@ func _generate_building_layout() -> void:
 	_carve_rect(Rect2i(1, 1, GRID_W - 2, GRID_H - 2))
 
 	# Vertical partition walls dividing the interior into segments
-	var partition_count = 2 + _rng.randi_range(0, 1)
+	var partition_count = _more(2 + _rng.randi_range(0, 1))
 	var xs: Array = []
 	var seg_w = (GRID_W - 10) / (partition_count + 1)
 	for i in range(partition_count):
@@ -6459,30 +6612,35 @@ func _generate_library_layout() -> void:
 	_carve_rect(Rect2i(LIB_WING_X0, mid + 3, wing_x1 - LIB_WING_X0 + 1, GRID_H - 4 - mid))
 	rooms.append({"rect": Rect2i(1, mid - 1, 5, 3), "kind": "start", "elev": 0})
 	rooms.append({"rect": Rect2i(LIB_WING_X0, mid - 1, wing_x1 - LIB_WING_X0 + 1, 3), "kind": "hall", "elev": 0, "lib": "nave"})
-	# Each wing: three bays of uneven width, the widest a reading room.
+	# Each wing: bays of uneven width (three, times WORLD_SCALE), the widest
+	# one in three a reading room.
+	var bay_n := _more(3)
 	for north in [true, false]:
 		var z0: int = 1 if north else mid + 3
 		var z1: int = mid - 3 if north else GRID_H - 2
 		var near: int = z1 if north else z0           # the row against the nave wall
 		var far: int = z0 if north else z1
 		var wall_row: int = mid - 2 if north else mid + 2
-		var total := wing_x1 - LIB_WING_X0 + 1 - 2    # floor columns once two partitions stand
-		var w0 := _rng.randi_range(8, 11)
-		var w1 := _rng.randi_range(8, 11)
-		var widths := [w0, w1, total - w0 - w1]
-		var reading := 0
-		for i in range(3):
-			if widths[i] > widths[reading]:
-				reading = i
+		var total := wing_x1 - LIB_WING_X0 + 1 - (bay_n - 1)    # floor columns once the partitions stand
+		var widths: Array = []
+		var left := total
+		for i in range(bay_n - 1):
+			var wi := clampi(total / bay_n + _rng.randi_range(-3, 0), 8, 13)
+			widths.append(wi)
+			left -= wi
+		widths.append(left)
+		var by_width: Array = range(bay_n)
+		by_width.sort_custom(func(a, b): return widths[a] > widths[b] if widths[a] != widths[b] else a < b)
+		var reading_bays: Array = by_width.slice(0, maxi(1, bay_n / 3))
 		var x := LIB_WING_X0
-		for i in range(3):
+		for i in range(bay_n):
 			var w: int = widths[i]
 			var bay := Rect2i(x, z0, w, z1 - z0 + 1)
 			# A doorway (2 wide) through the nave wall into the bay.
 			var door := _rng.randi_range(x + 1, x + w - 3)
 			grid[door][wall_row] = Tile.FLOOR
 			grid[door + 1][wall_row] = Tile.FLOOR
-			if i < 2:
+			if i < bay_n - 1:
 				# The partition to the next bay, open on the two rows by the
 				# nave and the two at the far wall: the bays loop.
 				var px := x + w
@@ -6491,7 +6649,7 @@ func _generate_library_layout() -> void:
 					var by_far: bool = absi(z - far) <= 1
 					if not by_nave and not by_far:
 						grid[px][z] = Tile.WALL
-			var lib := "reading" if i == reading else "stacks"
+			var lib := "reading" if i in reading_bays else "stacks"
 			if lib == "stacks":
 				_library_stack_rows(bay, near, far)
 			rooms.append({"rect": bay, "kind": "room", "elev": 0, "lib": lib, "near": near, "far": far})
@@ -9814,6 +9972,10 @@ func _place_sites() -> void:
 	var site_total = 2 + (world_level - 1)
 	if world_level == 1:
 		site_total += 2
+	if world_level == 2:
+		# The Underworld: one burning cave (the Labyrinth's) and one ruin —
+		# what it has always had (its third slot never found a room).
+		site_total = 2
 	if world_level == 3:
 		# Heaven has no caves (designer, 2026-11-09: World 3's Ice Caves gave
 		# way to the Act 3 places, _place_act3_sites): its two ruins only.
@@ -9836,9 +9998,10 @@ func _place_sites() -> void:
 		if rect.size.x >= 7 and rect.size.y >= 6:
 			candidates.append(i)
 
-	for s in range(site_total):
-		if candidates.is_empty():
-			break
+	# A room that cannot take its site (its way in a lava pool) passes the
+	# site to the next room: every world gets all of its sites.
+	var s := 0
+	while s < site_total and not candidates.is_empty():
 		var pick = _rng.randi_range(0, candidates.size() - 1)
 		var room_idx = candidates[pick]
 		candidates.remove_at(pick)
@@ -9898,6 +10061,7 @@ func _place_sites() -> void:
 				cave_count += 1
 
 		_create_site(kind, id, display_name, footprint, entrance, fx, fz, fp_w, fp_d)
+		s += 1
 
 	_place_mountain_site(candidates)
 	_place_closet_site(candidates)
@@ -10610,7 +10774,7 @@ func _place_chests() -> void:
 			"exit":
 				want = world_level >= 2
 			"field", "chamber", "room":
-				want = _rng.randf() < 0.55
+				want = _rng.randf() < CHEST_CHANCE / WORLD_SCALE
 			"site", "boss":
 				want = false
 		if not want:
@@ -10946,7 +11110,9 @@ func _define_spawn_zones() -> void:
 	# and specters the rank and file (rolled per enemy, UNDERWORLD_TRASH),
 	# demons the mid tier, ash harpies at range, ifrits the heavies. Its caves
 	# keep a Fire Goblin Shaman (the Channel lesson) and lead to the Labyrinth.
-	var underworld := world_level == 2 and interior_kind in ["", "cave"]
+	# (Its ruins too, 2026-12-21: they used to roll the frontier's rats,
+	# Skeletons and an Armored Troll.)
+	var underworld := world_level == 2 and interior_kind in ["", "cave", "building"]
 	if underworld:
 		base_melee = Enemy.EnemyType.SUCCUBUS
 		mid_melee = Enemy.EnemyType.DEMON
@@ -11001,6 +11167,8 @@ func _define_spawn_zones() -> void:
 			zone_chance = 1.0
 		elif interior_kind == "building":
 			zone_chance = 0.6
+		elif interior_kind == "cave":
+			zone_chance = 0.9   # a cave's chambers are lived in
 		if _rng.randf() >= zone_chance:
 			continue
 

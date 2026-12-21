@@ -3079,7 +3079,7 @@ func _reward_text(rewards: Dictionary) -> String:
 	if rewards.has("gold"):
 		parts.append("%d Gold" % int(rewards["gold"]))
 	if rewards.has("xp"):
-		parts.append("%d XP" % int(rewards["xp"]))
+		parts.append("%d XP" % QuestManager.paced_xp(int(rewards["xp"])))
 	for item_name in rewards.get("items", []):
 		parts.append("the %s" % str(item_name))
 	for f in rewards.get("flags", []):

@@ -22,16 +22,17 @@ func _initialize() -> void:
 	_check(stats.max_health == 10, "starting max health is 10")
 	_check(stats.unspent_stat_points == 0, "no banked stat points at start")
 
-	# --- Level 1 → 2 (needs 10 XP) ---
-	stats.gain_xp(10)
-	_check(stats.current_level == 2, "10 XP reaches level 2")
+	# --- Level 1 → 2 (one step of XP: 10 x the world's scale) ---
+	var step: int = PlayerStats.xp_per_level_step()
+	stats.gain_xp(step)
+	_check(stats.current_level == 2, "one step of XP (%d) reaches level 2" % step)
 	_check(stats.max_health == 12, "level 2: +2 max HP (12)")
 	_check(stats.current_health == 12, "level-up heals to the new max")
 	_check(stats.unspent_stat_points == 3, "level 2: 3 stat points banked")
 
-	# --- Level 2 → 3 (needs 20 XP) ---
-	stats.gain_xp(20)
-	_check(stats.current_level == 3, "20 more XP reaches level 3")
+	# --- Level 2 → 3 (two steps) ---
+	stats.gain_xp(2 * step)
+	_check(stats.current_level == 3, "two more steps reach level 3")
 	_check(stats.max_health == 14, "level 3: max HP 14")
 	_check(stats.unspent_stat_points == 6, "level 3: 6 stat points banked")
 

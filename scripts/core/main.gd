@@ -6832,6 +6832,10 @@ func _on_enemy_killed(enemy: Enemy) -> void:
 	# guardians falls.
 	var guardians_fallen := boss_room_mode and DungeonManager.is_guardian_room(current_interior_id) \
 		and _guardians_fallen(enemy)
+	# The Confluence: the gauntlet's fall brings the dais's keepers (the
+	# final boss's stand-in); the room opens when THEY fall.
+	if guardians_fallen and _raise_dais_keepers():
+		guardians_fallen = false
 	if boss_room_mode and (enemy.enemy_type == _boss_room_boss_type() or guardians_fallen):
 		# A sandbox kill is practice: the character's record is untouched.
 		if current_character and not sandbox_mode:
@@ -18625,10 +18629,19 @@ const GUARDIAN_ROOM_LOGS := {
 	"reliquary": ["The Fallen Reliquary. The doors close; a djinn turns on the relic.",
 		"The Fallen Reliquary is still — its keepers are fallen."],
 	# The Confluence's final boss is [TBD] (STORY.md section 4): its guard
-	# holds the chamber until the designer names it.
+	# holds the chamber, and the dais's last keepers stand in for the boss
+	# (DAIS_KEEPER_LOGS) until the designer names it.
 	"confluence": ["The Confluence. The stair seals below you; its guard stands before the empty dais.",
-		"The Confluence lies quiet — its guard is fallen. The dais stands empty."],
+		"The Confluence lies quiet — its keepers are fallen. The dais stands empty."],
 }
+## The Confluence's second rank (designer, 2026-12-21: "final boss
+## stand-in"): said when the dais's keepers take the dais, and when the last
+## of them falls — the end of the road as it is built.
+const DAIS_KEEPER_LOGS := [
+	"The guard is fallen — and the dais is empty no longer. A wyvern drops onto it; an ifrit rises from the fire, a djinn from the fallen light.",
+	"The last keepers of the Confluence are fallen. The three planes lie quiet, and the road through the four Acts is walked to its end.",
+]
+var _dais_keepers_risen := false
 
 func _setup_guardian_room() -> void:
 	var key := DungeonManager.boss_room_key(current_interior_id)
@@ -18636,6 +18649,7 @@ func _setup_guardian_room() -> void:
 	if _boss_cleared(key):
 		add_battle_log(logs[1], Color(1.0, 0.75, 0.55))
 		return
+	_dais_keepers_risen = false
 	for g in dungeon_manager.guardian_placements:
 		_spawn_lair_unit(g["type"], g["cell"])
 	_sync_dungeon_blocked_tiles()
@@ -18643,6 +18657,23 @@ func _setup_guardian_room() -> void:
 	_update_enemy_count()
 	_refresh_unit_tracker()
 	add_battle_log(logs[0], Color(1.0, 0.65, 0.45))
+
+## The Confluence only: when the last of the gauntlet falls, the dais's
+## keepers take the dais (once a visit). True when they did — the room stays
+## sealed until they fall too.
+func _raise_dais_keepers() -> bool:
+	if _dais_keepers_risen or DungeonManager.boss_room_key(current_interior_id) != "confluence" \
+			or dungeon_manager.confluence_dais_placements.is_empty():
+		return false
+	_dais_keepers_risen = true
+	for g in dungeon_manager.confluence_dais_placements:
+		_spawn_lair_unit(g["type"], g["cell"])
+	_sync_dungeon_blocked_tiles()
+	_sync_occupied_tiles()
+	_update_enemy_count()
+	_refresh_unit_tracker()
+	add_battle_log(DAIS_KEEPER_LOGS[0], Color(1.0, 0.65, 0.45))
+	return true
 
 ## Whether `dying` was the last guardian standing (mimics and structures
 ## aside).
@@ -18758,6 +18789,8 @@ func _open_boss_room_exit() -> void:
 	if DungeonManager.boss_room_key(current_interior_id) == "labyrinth":
 		add_battle_log("The Minotaur falls. The passages open — the way out lies back the way you came.", Color(1.0, 0.8, 0.5))
 	elif not DungeonManager.boss_room_key(current_interior_id) in ["hellgate", "breach", "rent"]:
+		if DungeonManager.boss_room_key(current_interior_id) == "confluence":
+			add_battle_log(DAIS_KEEPER_LOGS[1], Color(1.0, 0.9, 0.7))
 		add_battle_log("The way out opens.", Color(0.7, 1.0, 0.7))
 
 # ---- The Boneyard: the Bone Dragon, twelve gravestones, three grave diggers ----

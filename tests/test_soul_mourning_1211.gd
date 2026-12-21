@@ -40,13 +40,16 @@ func _fresh_stats() -> PlayerStats:
 
 func _test_stats() -> void:
 	var s := _fresh_stats()
-	s.current_level = 3          # this level's bar is 30 XP
+	# A level's bar is level x PlayerStats.xp_per_level_step() (10 x the
+	# world's scale): the numbers below are in tenths of level 3's bar.
+	var tenth: int = 3 * PlayerStats.xp_per_level_step() / 10
+	s.current_level = 3
 	s.current_xp = 20
 	s.total_xp = 50
 	var hand0 := s.hand_size
 	var avail0 := s.get_available_max_mana()
 	var e := s.add_soul_mourning(2, "", Vector2i(5, 7), "World 2")
-	_check(int(e["xp"]) == 3 and s.current_xp == 17, "a death holds back 10%% of the level's 30 XP (lost %d, now %d)" % [int(e["xp"]), s.current_xp])
+	_check(int(e["xp"]) == tenth and s.current_xp == 20 - tenth, "a death holds back 10%% of the level's XP bar (lost %d, now %d)" % [int(e["xp"]), s.current_xp])
 	_check(s.hand_size == hand0 - 1, "…1 hand size (%d -> %d)" % [hand0, s.hand_size])
 	_check(s.get_available_max_mana() == avail0 - 5, "…and 10%% of 50 max mana (%d -> %d)" % [avail0, s.get_available_max_mana()])
 	_check(s.current_mana <= s.get_available_max_mana(), "current mana sits under the lowered ceiling")
@@ -61,7 +64,7 @@ func _test_stats() -> void:
 	var s2 := _fresh_stats()
 	s2.restore_progression(snap.duplicate(true))
 	_check(s2.get_soul_mourning_count() == 2 and s2.hand_size == hand0 - 2, "Soul Mournings survive a save")
-	_check(s2.get_soul_mourning_xp() == 6, "…with the XP they hold (%d)" % s2.get_soul_mourning_xp())
+	_check(s2.get_soul_mourning_xp() == 2 * tenth, "…with the XP they hold (%d)" % s2.get_soul_mourning_xp())
 	_check(s2.soul_mournings_at(2, "cave_1", Vector2i(1, 1)).size() == 1, "…each at its own spot")
 
 	var miss := s.reclaim_soul_mournings_at(2, "", Vector2i(5, 8))
@@ -69,7 +72,7 @@ func _test_stats() -> void:
 	var wrong_place := s.reclaim_soul_mournings_at(3, "", Vector2i(5, 7))
 	_check(int(wrong_place["count"]) == 0, "the same tile in another world reclaims nothing")
 	var got := s.reclaim_soul_mournings_at(2, "", Vector2i(5, 7))
-	_check(int(got["count"]) == 1 and int(got["xp"]) == 3 and s.current_xp == 17, "standing on it reclaims its XP (14 -> %d)" % s.current_xp)
+	_check(int(got["count"]) == 1 and int(got["xp"]) == tenth and s.current_xp == 20 - tenth, "standing on it reclaims its XP (%d -> %d)" % [20 - 2 * tenth, s.current_xp])
 	_check(s.hand_size == hand0 - 1 and s.get_soul_mourning_mana_lock() == 5, "…and that one's hand size and mana")
 	s.reclaim_soul_mournings_at(2, "cave_1", Vector2i(1, 1))
 	_check(s.current_xp == 20 and s.hand_size == hand0 and s.get_soul_mourning_mana_lock() == 0, "reclaiming both restores everything (xp %d)" % s.current_xp)
@@ -151,7 +154,8 @@ func _test_in_world() -> void:
 	await _settle(2)
 	_check(main._solo_fallen, "solo death is caught")
 	_check(stats.get_soul_mourning_count() == 1, "a Soul Mourning is left")
-	_check(stats.current_xp == 13 and stats.hand_size == hand0 - 1, "…holding 2 XP and 1 hand size (xp %d, hand %d)" % [stats.current_xp, stats.hand_size])
+	var held: int = 2 * PlayerStats.xp_per_level_step() / 10   # a tenth of level 2's bar
+	_check(stats.current_xp == 15 - held and stats.hand_size == hand0 - 1, "…holding %d XP and 1 hand size (xp %d, hand %d)" % [held, stats.current_xp, stats.hand_size])
 	_check(main._soul_mourning_markers.has(fell_cell), "a headstone marks the spot")
 	_check(main.soul_mourning_icon != null and main.soul_mourning_icon.visible, "the HUD badge shows")
 	main._respawn_at_level_start()

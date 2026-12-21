@@ -282,6 +282,8 @@ func _generate_loot(enemy: Enemy) -> Dictionary:
 					loot["gold"] = randi_range(30, 80)
 				_:
 					loot["gold"] = randi_range(5, 15)
+	# Paced (DropRates.pace): the longer road pays the same purse in all.
+	loot["gold"] = maxi(1, int(round(loot["gold"] * kill_pace(enemy.enemy_type))))
 
 	# Culling stone drop chance
 	var culling_chance = _get_culling_stone_drop_chance(enemy.enemy_type)
@@ -309,7 +311,26 @@ func _generate_loot(enemy: Enemy) -> Dictionary:
 
 	return loot
 
+## The pace of a kill's loot: DropRates.pace() for a roaming creature, 1 for
+## a boss (the boss rooms did not multiply with the world).
+func kill_pace(type: Enemy.EnemyType) -> float:
+	return 1.0 if get_loot_tier(type) == DropRates.TIER_BOSS else DropRates.pace()
+
+## The odds below are the design's per-kill numbers; _generate_loot's callers
+## get them paced (kill_pace).
 func _get_item_drop_chance(type: Enemy.EnemyType) -> float:
+	return _base_item_drop_chance(type) * kill_pace(type)
+
+func _get_card_drop_chance(type: Enemy.EnemyType) -> float:
+	return _base_card_drop_chance(type) * kill_pace(type)
+
+func _get_culling_stone_drop_chance(type: Enemy.EnemyType) -> float:
+	return _base_culling_stone_drop_chance(type) * kill_pace(type)
+
+func _holy_water_drop_chance(type: Enemy.EnemyType) -> float:
+	return _base_holy_water_drop_chance(type) * kill_pace(type)
+
+func _base_item_drop_chance(type: Enemy.EnemyType) -> float:
 	# Hand-tuned entries first; everything else rolls by its loot tier, so an
 	# elite's drop ODDS match the elite table it rolls on.
 	# Trash drops small commons often enough that a new character starts
@@ -325,7 +346,7 @@ func _get_item_drop_chance(type: Enemy.EnemyType) -> float:
 		DropRates.TIER_BOSS: return 0.80
 	return 0.15
 
-func _get_card_drop_chance(type: Enemy.EnemyType) -> float:
+func _base_card_drop_chance(type: Enemy.EnemyType) -> float:
 	match type:
 		Enemy.EnemyType.WERERAT: return 0.08
 		Enemy.EnemyType.ARCHER_RAT: return 0.06
@@ -337,7 +358,7 @@ func _get_card_drop_chance(type: Enemy.EnemyType) -> float:
 		DropRates.TIER_BOSS: return 0.60
 	return 0.08
 
-func _get_culling_stone_drop_chance(type: Enemy.EnemyType) -> float:
+func _base_culling_stone_drop_chance(type: Enemy.EnemyType) -> float:
 	match type:
 		Enemy.EnemyType.WERERAT: return 0.03
 		Enemy.EnemyType.ARCHER_RAT: return 0.03
@@ -349,7 +370,7 @@ func _get_culling_stone_drop_chance(type: Enemy.EnemyType) -> float:
 		DropRates.TIER_BOSS: return 0.40
 	return 0.05
 
-func _holy_water_drop_chance(type: Enemy.EnemyType) -> float:
+func _base_holy_water_drop_chance(type: Enemy.EnemyType) -> float:
 	match get_loot_tier(type):
 		DropRates.TIER_TRASH: return 0.08
 		DropRates.TIER_ELITE: return 0.40

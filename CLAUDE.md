@@ -37,6 +37,10 @@ The designer has said this many times (again on 2026-12-01): **the game has no f
 
 When adding new features or mechanics, always ask: "Does this support a persistent, story-driven RPG experience?" If a mechanic feels like it belongs in a roguelike (temporary buffs that reset between runs, random reward pools, death-and-restart loops), rethink the approach.
 
+## Length and Pacing
+
+One play-through is meant to take **about 7 hours** and end at the level a full clear always ended at, about 48 (designer, 2026-12-21). One number carries that: **`DungeonManager.WORLD_SCALE`** — how many times the original content every roaming area holds (map area, rooms, packs). The cost of a level (`PlayerStats.xp_per_level_step`), quest XP (`QuestManager.paced_xp`), per-kill loot and gold (`DropRates.pace()`) and the chance of a chest in an ordinary room all follow it, so the road gets longer without the character ending any richer or higher. Retune the length there, not by editing map sizes or drop tables one at a time; sealed rooms (bosses, guardians) do not scale. Written up in `docs/STORY.md`, "The size of the world"; `tests/test_world_scale.gd`.
+
 ## Open Design Notes
 
 Things the designer asked to be raised again when the related system is reworked:
