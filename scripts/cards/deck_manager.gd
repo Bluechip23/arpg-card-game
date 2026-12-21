@@ -590,6 +590,28 @@ func note_erased(card: Card, announce: bool = true) -> void:
 		card_erased.emit(card)
 	erase_counted.emit(card)
 
+## Recently erased (designer, 2026-12-21): the discard pile's menu lists the
+## cards this deck lost to Erase in the last RECENT_ERASE_TEMPO tempo. The
+## deck has no clock of its own, so Main logs each erasure with the tempo it
+## went (main._on_erase_counted) and asks with the tempo it is now.
+const RECENT_ERASE_TEMPO := 60
+var erased_log: Array = []   # [{"card": Card, "at": int}], oldest first
+
+func log_erased(card: Card, now: int) -> void:
+	if card == null:
+		return
+	erased_log = erased_log.filter(func(e): return now - int(e["at"]) <= RECENT_ERASE_TEMPO)
+	erased_log.append({"card": card, "at": now})
+
+## The erasures of the last RECENT_ERASE_TEMPO tempo, newest first.
+func recently_erased(now: int) -> Array:
+	var out: Array = []
+	for i in range(erased_log.size() - 1, -1, -1):
+		var e: Dictionary = erased_log[i]
+		if e["card"] != null and now - int(e["at"]) <= RECENT_ERASE_TEMPO:
+			out.append(e)
+	return out
+
 func release_draw_reservation(card: Card) -> void:
 	## Frees the hand slots held for a queued card (on resolve or cancel).
 	reserved_draw_slots = maxi(0, reserved_draw_slots - card.get_effect_draw_count())

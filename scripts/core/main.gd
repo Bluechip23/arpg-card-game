@@ -2026,9 +2026,17 @@ func _update_tick_bar(ticks_elapsed: int, total_ticks: int, resolve_tick: int, c
 	## Update the 20-tick global tempo bar. This is a rolling counter that fills
 	## on ALL tempo sources (cards, movement, attack, wait, block) and resets at 20.
 
+	# Co-op: what is locked in and waiting on everyone's decision shows blue.
+	var held: Array = _held_actions() if is_multiplayer else []
 	if _tick_bar_card_name_label:
-		_tick_bar_card_name_label.text = card_name
-		_tick_bar_card_name_label.visible = card_name != ""
+		if card_name == "" and not held.is_empty():
+			_tick_bar_card_name_label.text = _held_summary(held)
+			_tick_bar_card_name_label.add_theme_color_override("font_color", HOLD_COLOR)
+			_tick_bar_card_name_label.visible = true
+		else:
+			_tick_bar_card_name_label.text = card_name
+			_tick_bar_card_name_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+			_tick_bar_card_name_label.visible = card_name != ""
 
 	var filled := tempo_manager.get_global_tempo() % 20
 	var dim_color := Color(0.15, 0.15, 0.2)        # Empty / unfilled
@@ -2063,14 +2071,29 @@ func _update_tick_bar(ticks_elapsed: int, total_ticks: int, resolve_tick: int, c
 			else:
 				_tick_bar_rects[bar_idx].color = active_card_color
 
+	# Held actions: the ticks they would take once released, in blue, after
+	# whatever is already running (never past one lap of the bar).
+	if not held.is_empty():
+		var running: int = maxi(0, total_ticks - ticks_elapsed) if total_ticks > 0 else 0
+		var held_ticks: int = mini(_held_tempo(held), 20 - mini(running, 20))
+		for t in range(held_ticks):
+			_tick_bar_rects[(filled + running + t) % 20].color = HOLD_COLOR
+
 	if _tick_bar_label:
 		var gt := tempo_manager.get_global_tempo()
+		var idle := false
 		if total_ticks > 0 and ticks_elapsed < total_ticks:
 			_tick_bar_label.text = "(%d) Tick %d/%d (resolves tick %d)" % [gt, ticks_elapsed, total_ticks, resolve_tick]
 		elif total_ticks > 0 and ticks_elapsed >= total_ticks:
 			_tick_bar_label.text = "(%d) Complete" % gt
 		else:
+			idle = true
 			_tick_bar_label.text = "(%d) %d / 20" % [gt, filled]
+		if idle and not held.is_empty():
+			_tick_bar_label.text += "  ·  %d on hold" % held.size()
+			_tick_bar_label.add_theme_color_override("font_color", HOLD_COLOR)
+		else:
+			_tick_bar_label.add_theme_color_override("font_color", Color(0.7, 0.6, 0.4))
 
 	_refresh_action_queue()
 
@@ -2091,7 +2114,8 @@ func _refresh_action_queue() -> void:
 	for child in _queue_list.get_children():
 		child.queue_free()
 
-	if _pending_resolve_queue.is_empty():
+	var held: Array = _held_actions() if is_multiplayer else []
+	if _pending_resolve_queue.is_empty() and held.is_empty():
 		var empty := Label.new()
 		empty.text = "Nothing queued."
 		empty.add_theme_font_size_override("font_size", 11)
@@ -2135,6 +2159,34 @@ func _refresh_action_queue() -> void:
 			row.add_child(cancel_btn)
 
 		_queue_list.add_child(row)
+
+	# Co-op: the actions on hold, in blue — put in, waiting on everyone's
+	# decision. Their ✕ takes them back off hold.
+	for h in held:
+		var hrow := HBoxContainer.new()
+		hrow.name = "HeldRow"
+		hrow.add_theme_constant_override("separation", 6)
+		var hname := Label.new()
+		hname.text = "%s  (%s)" % [h["name"], _owner_tag(h["owner"])]
+		hname.add_theme_font_size_override("font_size", 12)
+		hname.add_theme_color_override("font_color", HOLD_COLOR)
+		hname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hname.custom_minimum_size = Vector2(140, 0)
+		hrow.add_child(hname)
+		var hstate := Label.new()
+		hstate.text = "on hold"
+		hstate.add_theme_font_size_override("font_size", 11)
+		hstate.add_theme_color_override("font_color", HOLD_COLOR)
+		hrow.add_child(hstate)
+		var release_btn := Button.new()
+		release_btn.text = "✕"
+		release_btn.tooltip_text = "Take this off hold (nothing has been spent)"
+		release_btn.custom_minimum_size = Vector2(22, 18)
+		release_btn.add_theme_font_size_override("font_size", 12)
+		release_btn.add_theme_color_override("font_color", HOLD_COLOR)
+		release_btn.pressed.connect(_release_held_action.bind(h["kind"], h["owner"], h["card"]))
+		hrow.add_child(release_btn)
+		_queue_list.add_child(hrow)
 
 func _cancel_queued_action(card: Card) -> void:
 	## Red ✕: pull a queued action before its tempo starts. Once its ticks
@@ -2185,6 +2237,94 @@ func _refund_cancelled_action_cost(p, data: Dictionary) -> void:
 	if health_spent > 0:
 		parts.append("%d health" % health_spent)
 	add_battle_log("Refunded %s." % " and ".join(parts), Color(0.5, 0.8, 1.0))
+
+## Redraw the tempo ticker from where things stand now: the ticking card's
+## progress if one is running, the idle counter otherwise. (Held co-op
+## actions are painted by _update_tick_bar either way.)
+func _refresh_tick_bar() -> void:
+	if tempo_manager == null or _tick_bar_rects.is_empty():
+		return
+	if tempo_manager.is_ticking():
+		var progress := tempo_manager.get_active_card_progress()
+		if not progress.is_empty():
+			var card_name = ""
+			# Get card name from the pending resolve queue
+			for qe in _pending_resolve_queue:
+				if qe["card"] and qe["card"].card_name:
+					card_name = qe["card"].card_name
+					break
+			_update_tick_bar(progress["ticks_elapsed"], progress["total_ticks"], progress["resolve_tick"], card_name)
+			return
+	_update_tick_bar(0, 0, 0, "")
+
+# ---- Co-op: actions on hold in the tempo ticker (designer, 2026-12-21) ----
+
+## A locked-in card or move is put in but not yet running: it waits for
+## everyone's decision (Play Cards / Move Players). The ticker shows it blue.
+const HOLD_COLOR := Color(0.35, 0.65, 1.0)
+
+func _owner_tag(owner_idx: int) -> String:
+	return "P2" if owner_idx == 1 else "P1"
+
+## Every action on hold, cards first: [{"kind": "card"|"move", "owner": int,
+## "name": String, "tempo": int, "card": Card or null}]. A card's tempo is
+## its printed cost (what it will really cost is settled when it is played).
+func _held_actions() -> Array:
+	var out: Array = []
+	for e in _locked_cards:
+		var c: Card = e["card"]
+		if c == null:
+			continue
+		out.append({"kind": "card", "owner": int(e["owner"]), "name": c.card_name,
+			"tempo": maxi(0, c.get_burden_tempo_cost()), "card": c})
+	for idx in _locked_moves:
+		var spaces: int = int(_locked_moves[idx]["spaces"])
+		out.append({"kind": "move", "owner": int(idx), "name": "Move %d" % spaces, "tempo": spaces, "card": null})
+	return out
+
+## The tempo the held actions would take once released. Each hero's cards run
+## one after another while the heroes run side by side, so it is the longest
+## hero's total; locked moves step together, so theirs is the longest move.
+func _held_tempo(held: Array) -> int:
+	var per_owner: Dictionary = {}
+	var longest_move := 0
+	for h in held:
+		if h["kind"] == "move":
+			longest_move = maxi(longest_move, int(h["tempo"]))
+		else:
+			per_owner[h["owner"]] = int(per_owner.get(h["owner"], 0)) + int(h["tempo"])
+	var cards_tempo := 0
+	for o in per_owner:
+		cards_tempo = maxi(cards_tempo, int(per_owner[o]))
+	return cards_tempo + longest_move
+
+## The ticker's one-line summary of what is on hold.
+func _held_summary(held: Array) -> String:
+	var names: PackedStringArray = []
+	for h in held:
+		names.append("%s (%s)" % [h["name"], _owner_tag(h["owner"])])
+	return "On hold: " + ", ".join(names)
+
+## Take a held action back off hold (the queue's ✕): nothing was spent, so
+## nothing is refunded — the card never left the hand, the hero never moved.
+func _release_held_action(kind: String, owner_idx: int, card: Card) -> void:
+	if kind == "card":
+		for i in range(_locked_cards.size()):
+			if _locked_cards[i]["card"] == card:
+				_locked_cards.remove_at(i)
+				add_battle_log("%s taken off hold." % card.card_name, HOLD_COLOR)
+				break
+		if _play_cards_button:
+			_play_cards_button.text = "▶ Play Cards (%d)" % _locked_cards.size()
+			_play_cards_button.visible = not _locked_cards.is_empty()
+		update_card_highlights()
+	elif _locked_moves.has(owner_idx):
+		_locked_moves.erase(owner_idx)
+		_remove_locked_marker(owner_idx)
+		if _move_players_button:
+			_move_players_button.visible = not _locked_moves.is_empty()
+		add_battle_log("%s movement taken off hold." % _owner_tag(owner_idx), HOLD_COLOR)
+	_refresh_tick_bar()
 
 func _reset_tick_bar() -> void:
 	## Reset the tick bar to idle state but still show global tempo progress.
@@ -4276,6 +4416,7 @@ func _on_move_lock_in(target_pos: Vector3, spaces: int) -> void:
 	_move_players_button.visible = true
 	var who := player2_character.character_name if _active_index == 1 else starting_character.character_name
 	add_battle_log("%s movement locked in (%d). TAB to the partner or press Move Players." % [who, spaces], Color(1.0, 0.85, 0.4))
+	_refresh_tick_bar()
 	print("[MAIN] Locked in move for player %d: %d spaces" % [_active_index + 1, spaces])
 
 func _ensure_move_players_button() -> void:
@@ -4327,6 +4468,7 @@ func _on_move_players_pressed() -> void:
 	if _move_players_button:
 		_move_players_button.visible = false
 	add_battle_log("Players move together! (%d tempo)" % shared_steps, Color(0.5, 1.0, 0.6))
+	_refresh_tick_bar()
 	print("[MAIN] Batch move: %d movers, shared %d steps" % [_batch_pending, shared_steps])
 
 func _on_batch_mover_done() -> void:
@@ -4708,6 +4850,7 @@ func _on_card_lock_in() -> void:
 	_play_cards_button.visible = true
 	var who := player2_character.character_name if _active_index == 1 else starting_character.character_name
 	add_battle_log("%s locked in %s. TAB to the partner or press Play Cards." % [who, card.card_name], Color(1.0, 0.85, 0.4))
+	_refresh_tick_bar()
 	print("[MAIN] Locked in card for player %d: %s" % [_active_index + 1, card.card_name])
 
 func _on_card_confirm_cancel() -> void:
@@ -4773,6 +4916,7 @@ func _on_play_cards_pressed() -> void:
 	_on_hand_updated()
 	update_deck_info()
 	add_battle_log("Locked cards played together!", Color(0.5, 1.0, 0.6))
+	_refresh_tick_bar()
 	print("[MAIN] Batch card play: %d cards" % batch.size())
 
 # ---- Ally interaction (right-click menu + trade) ----
@@ -6289,20 +6433,8 @@ func _on_tempo_advanced(global_total: int, amount: int) -> void:
 	_restore_player_visibility_if_seen()
 
 	# Always update the 20-tick global counter (fills on ALL tempo sources)
-	if tempo_manager.is_ticking():
-		var progress := tempo_manager.get_active_card_progress()
-		if not progress.is_empty():
-			var card_name = ""
-			# Get card name from the pending resolve queue
-			for qe in _pending_resolve_queue:
-				if qe["card"] and qe["card"].card_name:
-					card_name = qe["card"].card_name
-					break
-			_update_tick_bar(progress["ticks_elapsed"], progress["total_ticks"], progress["resolve_tick"], card_name)
-		else:
-			_update_tick_bar(0, 0, 0, "")
-	else:
-		_update_tick_bar(0, 0, 0, "")
+	_refresh_tick_bar()
+	_pile_popup.on_tempo()  # the discard menu's Recently Erased ages
 
 	_refresh_unit_tracker()
 
@@ -17341,6 +17473,10 @@ func _on_card_erased(card: Card) -> void:
 ## deck the card left (co-op: the shift goes to that hero).
 func _on_erase_counted(_card: Card, dm) -> void:
 	NewCardsG.note_erased(self, dm, _card)  # Phoenix Whelming remembers what was erased, and when
+	# The discard pile's menu lists what was erased in the last 60 tempo.
+	if dm != null and tempo_manager != null:
+		dm.log_erased(_card, tempo_manager.global_tempo)
+		_pile_popup.refresh_if_open()
 	var who = _p2_player if (dm != null and dm == _p2_deck_manager and _p2_player) else (_p1_player if _p1_player else player)
 	if who == null or who.get_inventory() == null or who.get_stats() == null:
 		return
