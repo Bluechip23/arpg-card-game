@@ -11050,11 +11050,246 @@ func _define_spawn_zones() -> void:
 			"spawned": false
 		})
 
+	# World 1 has its own ladder (_define_frontier_spawn_zones). The table
+	# above is still rolled first, only so the layout's dice — and with them
+	# the world's dressing, scattered after — fall as they always have.
+	if world_level == 1 and interior_kind in FRONTIER_KINDS:
+		_define_frontier_spawn_zones()
+
 	for pt_list in spawn_zones:
 		for p in pt_list["spawn_points"]:
 			_reserved[p] = true
 
 	print("[DUNGEON] Defined %d spawn zones for %s" % [spawn_zones.size(), get_location_name()])
+
+# ---- World 1's ramp (designer, 2026-12-21) ----
+#
+# "Too many Armored Trolls early, and nothing between the Skeleton and the
+# Armored Troll": the first world's fields, its ruined building and its
+# caves used to roll four creatures (Wererat, Archer Rat, Skeleton, Armored
+# Troll), the troll in any room — five of the frontier's eleven packs, the
+# cave mouth's among them, in front of a character with 10 health. They now
+# climb a ladder of the creatures World 1 already has, lightest first:
+#   0  Wererat, Archer Rat, Sludge, Coyote            the first kills
+#   1  Zombie, Swarm, Fire Goblin Soldier
+#   2  Skeleton, Pipe Crawler, Mini Bear, Fire Goblin Mage
+#   3  Crypt Crawler, the Consumed, Wolf              between the Skeleton and the troll
+#   4  Armored Troll
+# A room's band is how far from the way in it lies (the frontier's four
+# columns west to east; a cave's near, middle and far chambers). Its rank
+# and file come from the band's pool, and past the first band ONE creature
+# a rung up leads it. The Armored Troll is kept, at the top of each ladder
+# instead of anywhere on it: the frontier's widest far field and the arena
+# on the road east; a cave's last chamber and its deepest.
+
+const FRONTIER_KINDS := ["", "building", "cave"]
+
+## The open fields of the Verdant Frontier: each band's rank and file.
+const FRONTIER_FIELD := [
+	[Enemy.EnemyType.WERERAT, Enemy.EnemyType.WERERAT, Enemy.EnemyType.WERERAT,
+		Enemy.EnemyType.ARCHER_RAT, Enemy.EnemyType.ARCHER_RAT, Enemy.EnemyType.SLUDGE],
+	[Enemy.EnemyType.WERERAT, Enemy.EnemyType.WERERAT, Enemy.EnemyType.ARCHER_RAT, Enemy.EnemyType.SLUDGE,
+		Enemy.EnemyType.SWARM, Enemy.EnemyType.ZOMBIE, Enemy.EnemyType.ZOMBIE],
+	[Enemy.EnemyType.ZOMBIE, Enemy.EnemyType.ZOMBIE, Enemy.EnemyType.SKELETON, Enemy.EnemyType.SKELETON,
+		Enemy.EnemyType.PIPE_CRAWLER, Enemy.EnemyType.ARCHER_RAT, Enemy.EnemyType.SWARM],
+	[Enemy.EnemyType.SKELETON, Enemy.EnemyType.SKELETON, Enemy.EnemyType.SKELETON,
+		Enemy.EnemyType.PIPE_CRAWLER, Enemy.EnemyType.PIPE_CRAWLER, Enemy.EnemyType.ZOMBIE, Enemy.EnemyType.ARCHER_RAT],
+]
+## The one creature a rung up that leads a room of that band (none at the
+## town's edge).
+const FRONTIER_LEAD := [
+	[],
+	[Enemy.EnemyType.SKELETON, Enemy.EnemyType.PIPE_CRAWLER],
+	[Enemy.EnemyType.CRYPT_CRAWLER, Enemy.EnemyType.CONSUMED, Enemy.EnemyType.WOLF],
+	[Enemy.EnemyType.CRYPT_CRAWLER, Enemy.EnemyType.CONSUMED, Enemy.EnemyType.WOLF],
+]
+## The highest rung a band's rank and file reach, and its lead's rung.
+const FRONTIER_FILE_RUNG := [0, 1, 2, 2]
+const FRONTIER_LEAD_RUNG := [-1, 2, 3, 3]
+## What spills out of a site into the room around its door: half that room's
+## creatures are the site's own (only those its band allows), and its lead
+## is the site's where it has one — the way in shows what waits inside.
+const FRONTIER_KIN := {
+	"sewer": [Enemy.EnemyType.WERERAT, Enemy.EnemyType.WERERAT, Enemy.EnemyType.ARCHER_RAT, Enemy.EnemyType.SLUDGE],
+	"cave": [Enemy.EnemyType.FIRE_GOBLIN_SOLDIER, Enemy.EnemyType.FIRE_GOBLIN_MAGE],
+	"forest": [Enemy.EnemyType.COYOTE, Enemy.EnemyType.COYOTE, Enemy.EnemyType.MINI_BEAR, Enemy.EnemyType.WOLF],
+	"graveyard": [Enemy.EnemyType.ZOMBIE, Enemy.EnemyType.SKELETON, Enemy.EnemyType.CRYPT_CRAWLER, Enemy.EnemyType.CONSUMED],
+	"library": [Enemy.EnemyType.ZOMBIE, Enemy.EnemyType.SKELETON, Enemy.EnemyType.CRYPT_CRAWLER],
+}
+## The ruined building: vermin and the dead in its rooms, something worse
+## on its treasure — never the troll (it stands a short walk from the town).
+const FRONTIER_BUILDING := [Enemy.EnemyType.WERERAT, Enemy.EnemyType.WERERAT, Enemy.EnemyType.ARCHER_RAT,
+	Enemy.EnemyType.ARCHER_RAT, Enemy.EnemyType.ZOMBIE, Enemy.EnemyType.SKELETON]
+const FRONTIER_BUILDING_GUARD := [Enemy.EnemyType.PIPE_CRAWLER, Enemy.EnemyType.CRYPT_CRAWLER]
+## The caves keep the Fire Goblin warband (and a shaman in each); the bear
+## cubs, crawlers and wolves that den in the dark stand between it and the
+## trolls of the deep.
+const FRONTIER_CAVE := [
+	[Enemy.EnemyType.FIRE_GOBLIN_SOLDIER, Enemy.EnemyType.FIRE_GOBLIN_SOLDIER, Enemy.EnemyType.FIRE_GOBLIN_SOLDIER,
+		Enemy.EnemyType.FIRE_GOBLIN_MAGE],
+	[Enemy.EnemyType.FIRE_GOBLIN_SOLDIER, Enemy.EnemyType.FIRE_GOBLIN_SOLDIER, Enemy.EnemyType.FIRE_GOBLIN_MAGE,
+		Enemy.EnemyType.MINI_BEAR],
+	[Enemy.EnemyType.FIRE_GOBLIN_SOLDIER, Enemy.EnemyType.FIRE_GOBLIN_MAGE, Enemy.EnemyType.MINI_BEAR,
+		Enemy.EnemyType.MINI_BEAR],
+]
+const FRONTIER_CAVE_LEAD := [
+	[],
+	[Enemy.EnemyType.CRYPT_CRAWLER, Enemy.EnemyType.MINI_BEAR],
+	[Enemy.EnemyType.WOLF, Enemy.EnemyType.CRYPT_CRAWLER],
+]
+## Each creature's rung on the ladder above (a site's kin is held to its
+## room's band by it).
+const FRONTIER_RUNG := {
+	Enemy.EnemyType.WERERAT: 0, Enemy.EnemyType.ARCHER_RAT: 0, Enemy.EnemyType.SLUDGE: 0, Enemy.EnemyType.COYOTE: 0,
+	Enemy.EnemyType.ZOMBIE: 1, Enemy.EnemyType.SWARM: 1, Enemy.EnemyType.FIRE_GOBLIN_SOLDIER: 1,
+	Enemy.EnemyType.SKELETON: 2, Enemy.EnemyType.PIPE_CRAWLER: 2, Enemy.EnemyType.MINI_BEAR: 2,
+	Enemy.EnemyType.FIRE_GOBLIN_MAGE: 2,
+	Enemy.EnemyType.CRYPT_CRAWLER: 3, Enemy.EnemyType.CONSUMED: 3, Enemy.EnemyType.WOLF: 3,
+	Enemy.EnemyType.FIRE_GOBLIN_SHAMAN: 3,
+	Enemy.EnemyType.ARMORED_TROLL: 4,
+}
+
+## A room's band: how far along the map (west to east) its centre lies.
+func frontier_band(rect: Rect2i) -> int:
+	var depth := float(rect.get_center().x) / float(GRID_W)
+	if interior_kind == "cave":
+		return 0 if depth < 0.35 else (1 if depth < 0.65 else 2)
+	return 0 if depth < 0.30 else (1 if depth < 0.45 else (2 if depth < 0.62 else 3))
+
+## The kind of site whose door stands in this room ("" = none).
+func _frontier_site_kind(rect: Rect2i) -> String:
+	for s in site_nodes:
+		if s.get("grid_pos") is Vector2i and rect.has_point(s["grid_pos"]):
+			return String(s.get("kind", ""))
+	return ""
+
+func _frontier_pick(pool: Array):
+	return pool[_rng.randi_range(0, pool.size() - 1)]
+
+## The site's own creatures of exactly / at most this rung.
+func _frontier_kin(rect: Rect2i, rung: int, exact: bool) -> Array:
+	return FRONTIER_KIN.get(_frontier_site_kind(rect), []).filter(func(t):
+		var r := int(FRONTIER_RUNG.get(t, 9))
+		return r == rung if exact else r <= rung)
+
+func _define_frontier_spawn_zones() -> void:
+	spawn_zones.clear()
+	# Its own dice, so nothing rolled after the zones moves.
+	var layout_rng := _rng
+	_rng = RandomNumberGenerator.new()
+	_rng.seed = hash("frontier_w%d_%s" % [world_level, interior_id])
+
+	# Where the trolls stand: the frontier's widest far field; a cave's far
+	# chamber nearest its deepest (the deepest has its own).
+	var troll_room := -1
+	for i in range(rooms.size()):
+		var r: Rect2i = rooms[i]["rect"]
+		var k: String = rooms[i]["kind"]
+		var better := false
+		if interior_kind == "" and k == "field" and frontier_band(r) == 3:
+			better = troll_room < 0 or r.get_area() > (rooms[troll_room]["rect"] as Rect2i).get_area()
+		elif interior_kind == "cave" and k == "chamber" and frontier_band(r) == 2:
+			better = troll_room < 0 or r.get_center().x > (rooms[troll_room]["rect"] as Rect2i).get_center().x
+		if better:
+			troll_room = i
+	var shaman_placed := false
+
+	for ri in range(rooms.size()):
+		var rect: Rect2i = rooms[ri]["rect"]
+		var kind: String = rooms[ri]["kind"]
+		if kind in ["start", "exit"]:
+			continue
+		var band := frontier_band(rect)
+		var points: Array = []
+		var types: Array = []
+
+		if kind == "arena" and interior_kind == "":
+			# The road east ends at the frontier's troll, the dead about it.
+			var c := rect.get_center()
+			var want := [[c, Enemy.EnemyType.ARMORED_TROLL], [c + Vector2i(2, 2), Enemy.EnemyType.SKELETON],
+				[c + Vector2i(-2, 2), Enemy.EnemyType.SKELETON], [c + Vector2i(3, -2), Enemy.EnemyType.ARCHER_RAT]]
+			for w in want:
+				var cell: Vector2i = w[0]
+				if not is_floor(cell) or _reserved.has(cell) or cell in points:
+					cell = pick_free_cell_near(cell, 3)
+				if cell.x >= 0 and not (cell in points):
+					points.append(cell)
+					types.append(w[1])
+		else:
+			# A building's side rooms are not all lived in; everywhere else is.
+			if interior_kind == "building" and kind != "treasure" and _rng.randf() >= 0.75:
+				continue
+			var count := clampi(2 + rect.get_area() / 36 + (1 if band >= 3 else 0), 2, 5)
+			if interior_kind == "building":
+				count = clampi(count - 1, 1, 3)
+			elif band == 0 and interior_kind == "":
+				count = 2   # the town's edge: a pair at a time
+			if ri == troll_room or kind == "deep":
+				count = mini(count, 3)   # a troll and two: it is enough on its own
+			for _i in range(count):
+				var cell := _pick_free_cell(rect, points)
+				if cell.x < 0:
+					continue
+				points.append(cell)
+				types.append(_frontier_roll(band, rect))
+			if types.is_empty():
+				continue
+			# The lead: one creature a rung up (a second in a room of five).
+			var leads: Array = []
+			match interior_kind:
+				"":
+					if ri == troll_room:
+						leads = [Enemy.EnemyType.ARMORED_TROLL]
+					elif FRONTIER_LEAD_RUNG[band] >= 0:
+						for _n in range(2 if types.size() >= 5 else 1):
+							var kin := _frontier_kin(rect, FRONTIER_LEAD_RUNG[band], true)
+							leads.append(_frontier_pick(kin if not kin.is_empty() else FRONTIER_LEAD[band]))
+				"building":
+					if kind == "treasure":
+						leads = [_frontier_pick(FRONTIER_BUILDING_GUARD)]
+				"cave":
+					if kind == "deep" or ri == troll_room:
+						leads = [Enemy.EnemyType.ARMORED_TROLL]
+					elif not FRONTIER_CAVE_LEAD[band].is_empty():
+						leads = [_frontier_pick(FRONTIER_CAVE_LEAD[band])]
+			for li in range(mini(leads.size(), types.size())):
+				types[li] = leads[li]
+			# Every cave keeps its Fire Goblin Shaman (the Channel lesson),
+			# in the first room past the mouth.
+			if interior_kind == "cave" and not shaman_placed and types.size() > 1 and band >= 1:
+				types[types.size() - 1] = Enemy.EnemyType.FIRE_GOBLIN_SHAMAN
+				shaman_placed = true
+
+		if points.is_empty():
+			continue
+		spawn_zones.append({
+			"trigger_rect": rect.grow(1),
+			"spawn_points": points,
+			"enemy_types": types,
+			"spawned": false
+		})
+
+	# A cave with nothing past its mouth still gets its shaman.
+	if interior_kind == "cave" and not shaman_placed:
+		for zi in range(spawn_zones.size() - 1, -1, -1):
+			var zt: Array = spawn_zones[zi]["enemy_types"]
+			if zt.size() > 1:
+				zt[zt.size() - 1] = Enemy.EnemyType.FIRE_GOBLIN_SHAMAN
+				break
+	_rng = layout_rng
+
+## One of a room's rank and file: its band's pool — in a site's room, half
+## the time one of the site's own that the band allows.
+func _frontier_roll(band: int, rect: Rect2i):
+	match interior_kind:
+		"building":
+			return _frontier_pick(FRONTIER_BUILDING)
+		"cave":
+			return _frontier_pick(FRONTIER_CAVE[band])
+	var kin := _frontier_kin(rect, FRONTIER_FILE_RUNG[band], false)
+	if not kin.is_empty() and _rng.randf() < 0.5:
+		return _frontier_pick(kin)
+	return _frontier_pick(FRONTIER_FIELD[band])
 
 ## The Underworld's rank and file (_define_spawn_zones). (The Pit Fiend is
 ## a mock-up with no moves yet and stays out.)
@@ -11126,8 +11361,11 @@ func _define_graveyard_spawn_zones() -> void:
 			"enemy_types": types,
 			"spawned": false,
 		})
+	# Deepest first (2026-12-21): the hunters take a slot in the far crypts,
+	# not in the room inside the gate (the last room made lies beside it, and
+	# used to get the Werewolf).
 	_ensure_zone_types([Enemy.EnemyType.CONSUMED, Enemy.EnemyType.CRYPT_CRAWLER, Enemy.EnemyType.WEREWOLF, Enemy.EnemyType.VAMPIRE],
-		[Enemy.EnemyType.ZOMBIE, Enemy.EnemyType.SCREECHER])
+		[Enemy.EnemyType.ZOMBIE, Enemy.EnemyType.SCREECHER], true)
 	for zone in spawn_zones:
 		for p in zone["spawn_points"]:
 			_reserved[p] = true
@@ -11135,9 +11373,16 @@ func _define_graveyard_spawn_zones() -> void:
 
 ## Every type in `want` is met on this map: one missing from every zone
 ## takes the slot of a `from` type that appears more than once (the latest
-## zone first, so the deeper rooms carry it). No dice: the tables stay as
-## the layout seed made them otherwise.
-func _ensure_zone_types(want: Array, from: Array) -> void:
+## zone first; with `deepest_first`, the zone furthest east first, so the
+## deeper rooms carry it). No dice: the tables stay as the layout seed made
+## them otherwise.
+func _ensure_zone_types(want: Array, from: Array, deepest_first: bool = false) -> void:
+	var order: Array = range(spawn_zones.size() - 1, -1, -1)
+	if deepest_first:
+		order.sort_custom(func(x, y):
+			var cx: int = (spawn_zones[x]["trigger_rect"] as Rect2i).get_center().x
+			var cy: int = (spawn_zones[y]["trigger_rect"] as Rect2i).get_center().x
+			return cx > cy if cx != cy else x > y)
 	for t in want:
 		var counts := {}
 		for z in spawn_zones:
@@ -11146,7 +11391,7 @@ func _ensure_zone_types(want: Array, from: Array) -> void:
 		if counts.get(t, 0) > 0:
 			continue
 		var placed := false
-		for zi in range(spawn_zones.size() - 1, -1, -1):
+		for zi in order:
 			var types: Array = spawn_zones[zi]["enemy_types"]
 			for si in range(types.size() - 1, -1, -1):
 				if types[si] in from and counts.get(types[si], 0) > 1:
