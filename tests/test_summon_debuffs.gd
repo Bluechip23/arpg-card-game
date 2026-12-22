@@ -45,7 +45,23 @@ func _run() -> void:
 	await process_frame
 	var gm = main.grid_manager
 	var p = main.player
-	var at: Vector2i = gm.world_to_grid(p.position) + Vector2i(-4, -4)   # open ground north of the Transport Portal (the hero arrives on its front step)
+	# Open ground by the Transport Portal (the hero arrives on its front
+	# step): where a summon lands with a clear lane east of it to march in
+	# (the map's rocks and chests are not this test's to place).
+	var at: Vector2i = gm.world_to_grid(p.position) + Vector2i(-4, -4)
+	var found := false
+	for dz in [-4, -3, -2, 2, 3, 4, -1, 1]:
+		for dx in [-4, -3, -2, -1, 0, 1, 2]:
+			if found:
+				break
+			var probe = _fresh(main, gm.world_to_grid(p.position) + Vector2i(dx, dz))
+			var c: Vector2i = probe.get_destination_cell()
+			var lane := true
+			for k in range(1, 7):   # the Stun's 5 tempo march it four tiles, then one more
+				lane = lane and main._summon_can_step(c + Vector2i(k, 0), probe, c + Vector2i(k - 1, 0))
+			if lane:
+				at = c
+				found = true
 	p.heading = Vector2i(1, 0)
 	var D := Debuff.DebuffType
 

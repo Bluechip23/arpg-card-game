@@ -27,6 +27,10 @@ func _run() -> void:
 	for _i in range(8):
 		await process_frame
 	print("=== Glut per tempo / Anvil of the Burdened ===")
+	# The dummies only: no pack of the frontier wakes while the hero moves
+	# about (the nearest field is a few tiles from the start).
+	for z in main.dungeon_manager.spawn_zones:
+		z["spawned"] = true
 	var tm = main.tempo_manager
 
 	print("-- Glut --")
@@ -185,8 +189,24 @@ func _test_yari(stats: PlayerStats, inv, dummy) -> void:
 		var second = others[0] if others[0] != dummy else others[1]
 		dummy.current_health = 5000
 		second.current_health = 5000
+		# The spare dummies stand wherever the map let them: out of the lane.
+		var aside := 0
+		for o in others:
+			if o != dummy and o != second:
+				aside += 1
+				_put(o, Vector2i(-aside, 2))
+		# ... and the hero steps back until the three tiles east are open
+		# ground (a rock may lie in the lane; the map is not this test's).
+		for _try in range(6):
+			var open := true
+			for dx in range(1, 4):
+				open = open and not (main.grid_manager.world_to_grid(_cell_pos(Vector2i(dx, 0))) in main.dungeon_manager.obstacle_tiles)
+			if open:
+				break
+			main.player.position = _cell_pos(Vector2i(-1, 0))
 		_put(dummy, Vector2i(1, 0))
 		_put(second, Vector2i(2, 0))
+		main._sync_occupied_tiles()
 		YariCards.world_effects(main, dash, _cell_pos(Vector2i(3, 0)))
 		_check(5000 - dummy.current_health == per and 5000 - second.current_health == per, "two enemies passed through take 6 each")
 		var copies: Array = dm.hand.filter(func(c): return c.card_id == "whirling_dash")

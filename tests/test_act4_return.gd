@@ -415,6 +415,12 @@ func _test_confluence() -> void:
 	for g in dm.guardian_placements:
 		clear = clear and (g["cell"] - boss).length() > 2.5
 	_check(clear, "the dais stands empty: no guardian on it (the boss is [TBD])")
+	var dais: Array = []
+	for g in dm.confluence_dais_placements:
+		dais.append(g["type"])
+		_check(reach.has(g["cell"]) and (g["cell"] - boss).length() <= 3.0, "  a dais keeper's place: open floor, on the dais")
+	_check(dais == [Enemy.EnemyType.WYVERN, Enemy.EnemyType.IFRIT, Enemy.EnemyType.DJINN],
+		"the stand-in: a wyvern on the dais, an ifrit and a djinn at its foot")
 	var types: Array = []
 	for g in dm.guardian_placements:
 		types.append(g["type"])
@@ -630,12 +636,29 @@ func _test_confluence_fight() -> void:
 	var on_dais := false
 	for e in guard:
 		on_dais = on_dais or main.grid_manager.world_to_grid(e.position) == main.dungeon_manager.confluence_boss_cell
-	_check(not on_dais, "no one on the dais: the final boss is [TBD]")
+	_check(not on_dais, "no one on the dais at the door: the final boss is [TBD]")
 	for e in guard:
 		_kill(e)
 	await _settle(4)
+	# The stand-in (2026-12-21): the gauntlet's fall brings the dais's
+	# keepers, one elite of each plane; the room opens when they fall.
+	var keepers: Array = _living(main)
+	var kinds: Array = []
+	on_dais = false
+	for e in keepers:
+		kinds.append(e.enemy_type)
+		on_dais = on_dais or main.grid_manager.world_to_grid(e.position) == main.dungeon_manager.confluence_boss_cell
+	kinds.sort()
+	var want: Array = [Enemy.EnemyType.WYVERN, Enemy.EnemyType.IFRIT, Enemy.EnemyType.DJINN]
+	want.sort()
+	_check(kinds == want and on_dais, "the guard falls: the dais's keepers take it — a wyvern, an ifrit, a djinn (%d)" % keepers.size())
+	_check(main.dungeon_manager.get_site_by_id("exit") < 0 and not main.current_character.has_defeated_boss("confluence"),
+		"  and the room stays sealed")
+	for e in keepers:
+		_kill(e)
+	await _settle(4)
 	_check(main.dungeon_manager.get_site_by_id("exit") >= 0 and main.current_character.has_defeated_boss("confluence"),
-		"the guard falls: the way out opens, remembered")
-	_check(_living(main).is_empty(), "and the dais still stands empty")
+		"the keepers fall: the way out opens, remembered")
+	_check(_living(main).is_empty(), "and the dais stands empty again, once and for all")
 	main.queue_free()
 	await _settle()

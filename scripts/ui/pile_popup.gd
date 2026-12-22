@@ -120,6 +120,7 @@ func _populate() -> void:
 		return
 
 	for child in _container.get_children():
+		_container.remove_child(child)   # out now, so a rebuilt row keeps its name
 		child.queue_free()
 
 	var cards: Array = []
@@ -141,43 +142,127 @@ func _populate() -> void:
 
 	_title_label.text = title_text
 	_title_label.add_theme_color_override("font_color", title_color)
+	_erased_rows.clear()
+	_erased_signature = ""
 
 	if cards.size() == 0:
-		var empty_lbl := Label.new()
-		empty_lbl.text = "Empty."
-		empty_lbl.add_theme_font_size_override("font_size", 14)
-		empty_lbl.add_theme_color_override("font_color", EmeraldTheme.TEXT_DIM)
-		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_container.add_child(empty_lbl)
+		_add_note("Empty.")
+	else:
+		# Aggregate by card name to avoid huge lists
+		var card_counts: Dictionary = {}
+		var card_refs: Dictionary = {}
+		for card in cards:
+			if card.card_name in card_counts:
+				card_counts[card.card_name] += 1
+			else:
+				card_counts[card.card_name] = 1
+				card_refs[card.card_name] = card
+
+		var names := card_counts.keys()
+		names.sort()
+
+		for card_name in names:
+			_add_entry("%s (%d)" % [card_name, card_counts[card_name]], card_refs[card_name], title_color)
+
+	if _current_pile == "discard":
+		_populate_recently_erased()
+
+func _add_note(text: String) -> void:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.add_theme_font_size_override("font_size", 14)
+	lbl.add_theme_color_override("font_color", EmeraldTheme.TEXT_DIM)
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_container.add_child(lbl)
+
+func _add_entry(text: String, card_ref: Card, hover_color: Color, color: Color = EmeraldTheme.TEXT) -> Button:
+	var entry := Button.new()
+	entry.text = text
+	entry.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	entry.flat = true
+	entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	entry.add_theme_color_override("font_color", color)
+	entry.add_theme_color_override("font_hover_color", hover_color)
+	entry.add_theme_font_size_override("font_size", 14)
+	entry.mouse_entered.connect(_on_entry_hovered.bind(card_ref, entry))
+	entry.mouse_exited.connect(_on_entry_unhovered)
+	_container.add_child(entry)
+	return entry
+
+# ---- Recently erased (the discard pile's menu; designer, 2026-12-21) ----
+
+const ERASED_COLOR := Color(0.72, 0.66, 0.82)   # the grey-violet of a card gone from the deck
+var _erased_rows: Array = []      # [{"entry": Button, "name": String, "count": int, "at": int}]
+var _erased_signature: String = ""
+
+func _now() -> int:
+	return main.tempo_manager.global_tempo if main.tempo_manager else 0
+
+## The cards erased in the last DeckManager.RECENT_ERASE_TEMPO tempo, under
+## the discard list: newest first, one row per card name, each with how long
+## ago it went. A row leaves when its card passes out of the window.
+func _populate_recently_erased() -> void:
+	var now := _now()
+	var recent: Array = main.deck_manager.recently_erased(now)
+	_erased_signature = _erased_sig(recent)
+
+	_container.add_child(HSeparator.new())
+	var head := Label.new()
+	head.name = "RecentlyErasedTitle"
+	head.text = "Recently Erased (%d)" % recent.size()
+	head.tooltip_text = "Cards erased in the last %d tempo." % DeckManager.RECENT_ERASE_TEMPO
+	head.mouse_filter = Control.MOUSE_FILTER_STOP
+	head.add_theme_font_size_override("font_size", 15)
+	head.add_theme_color_override("font_color", ERASED_COLOR)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_container.add_child(head)
+
+	if recent.is_empty():
+		_add_note("None in the last %d tempo." % DeckManager.RECENT_ERASE_TEMPO)
 		return
 
-	# Aggregate by card name to avoid huge lists
-	var card_counts: Dictionary = {}
-	var card_refs: Dictionary = {}
-	for card in cards:
-		if card.card_name in card_counts:
-			card_counts[card.card_name] += 1
+	# One row per card name; `recent` is newest first, so a name's first
+	# sighting carries its latest erasure.
+	var order: Array = []
+	var by_name: Dictionary = {}
+	for e in recent:
+		var nm: String = e["card"].card_name
+		if by_name.has(nm):
+			by_name[nm]["count"] += 1
 		else:
-			card_counts[card.card_name] = 1
-			card_refs[card.card_name] = card
+			by_name[nm] = {"card": e["card"], "count": 1, "at": int(e["at"])}
+			order.append(nm)
+	for nm in order:
+		var row: Dictionary = by_name[nm]
+		var entry := _add_entry("", row["card"], Color(0.9, 0.85, 1.0), ERASED_COLOR)
+		_erased_rows.append({"entry": entry, "name": nm, "count": row["count"], "at": row["at"]})
+	_refresh_erased_ages(now)
 
-	var names := card_counts.keys()
-	names.sort()
+func _erased_sig(recent: Array) -> String:
+	var parts: PackedStringArray = []
+	for e in recent:
+		parts.append("%d@%d" % [e["card"].get_instance_id(), int(e["at"])])
+	return ",".join(parts)
 
-	for card_name in names:
-		var count = card_counts[card_name]
-		var card_ref = card_refs[card_name]
-		var entry := Button.new()
-		entry.text = "%s (%d)" % [card_name, count]
-		entry.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		entry.flat = true
-		entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		entry.add_theme_color_override("font_color", EmeraldTheme.TEXT)
-		entry.add_theme_color_override("font_hover_color", title_color)
-		entry.add_theme_font_size_override("font_size", 14)
-		entry.mouse_entered.connect(_on_entry_hovered.bind(card_ref, entry))
-		entry.mouse_exited.connect(_on_entry_unhovered)
-		_container.add_child(entry)
+func _refresh_erased_ages(now: int) -> void:
+	for row in _erased_rows:
+		var entry: Button = row["entry"]
+		if not is_instance_valid(entry):
+			continue
+		var ago: int = maxi(0, now - int(row["at"]))
+		var when: String = "just now" if ago == 0 else "%d tempo ago" % ago
+		entry.text = "%s (%d) · %s" % [row["name"], row["count"], when]
+
+## Main's tempo step: keep the erased rows' ages current, and rebuild only
+## when a card has passed out of the window (a rebuild drops the hover).
+func on_tempo() -> void:
+	if not _showing or _current_pile != "discard":
+		return
+	var now := _now()
+	if _erased_sig(main.deck_manager.recently_erased(now)) != _erased_signature:
+		_populate()
+	else:
+		_refresh_erased_ages(now)
 
 ## The hovered card as the inventory shows it (designer, 2026-12-09): the
 ## full card face with its rarity, and beside it the keyword boxes and the

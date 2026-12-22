@@ -75,9 +75,10 @@ func _initialize() -> void:
 	panel.update_display()
 	_check(panel._level_label.text == "Lv 1", "level row shows Jeremy's level")
 	_check(int(panel._xp_bar.value) == 4, "XP bar tracks Jeremy's 4 XP")
-	_check(panel._xp_bar_text.text == "4 / 10 XP", "XP text reads 4 / 10 XP")
+	var step: int = PlayerStats.xp_per_level_step()
+	_check(panel._xp_bar_text.text == "4 / %d XP" % step, "XP text reads 4 / %d XP" % step)
 
-	p2.stats.gain_xp(6)  # 10/10 -> level 2
+	p2.stats.gain_xp(step - 4)  # a full step -> level 2
 	panel.update_display()
 	_check(p2.stats.current_level == 2, "Jeremy leveled up from shared XP")
 	_check(panel._level_label.text == "Lv 2", "level row follows the level up")

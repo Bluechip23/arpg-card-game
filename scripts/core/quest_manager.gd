@@ -365,6 +365,12 @@ static func _merge_rewards(into: Dictionary, extra: Dictionary) -> void:
 		else:
 			into[k] = int(into.get(k, 0)) + int(extra[k])
 
+## A quest's XP as it is paid and shown: the listed number is the design's,
+## scaled with the cost of a level (PlayerStats.xp_per_level_step), so the
+## quest is worth the share of a level it always was.
+static func paced_xp(xp: int) -> int:
+	return int(round(xp * DungeonManager.WORLD_SCALE))
+
 static func apply_rewards(rewards: Dictionary, stats) -> void:
 	## Pay gold/xp, take consumed currency, add permanent stat bonuses.
 	if stats == null:
@@ -372,7 +378,7 @@ static func apply_rewards(rewards: Dictionary, stats) -> void:
 	if rewards.has("gold"):
 		stats.gain_gold(int(rewards["gold"]))
 	if rewards.has("xp"):
-		stats.gain_xp(int(rewards["xp"]))
+		stats.gain_xp(paced_xp(int(rewards["xp"])))
 	for cur in rewards.get("consume", {}):
 		var n := int(rewards["consume"][cur])
 		match cur:

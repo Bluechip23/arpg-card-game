@@ -2738,9 +2738,18 @@ func get_sphere_grid_passives_for_trigger(trigger: String) -> Array[Dictionary]:
 # EXPERIENCE / LEVELING
 # ============================================
 
+## XP a level costs, per level held: 10 x DungeonManager.WORLD_SCALE. The
+## world holds that many times the creatures it did (designer, 2026-12-21:
+## bigger areas, a play-through of about 7 hours, "the level reached at the end
+## ... the same as it is now"), so each level costs that many times the XP and
+## a play-through ends where it always did. Quest XP is scaled the same way
+## (QuestManager), so a quest is worth the share of a level it always was.
+static func xp_per_level_step() -> int:
+	return int(round(10.0 * DungeonManager.WORLD_SCALE))
+
 func get_xp_to_next_level() -> int:
-	## XP needed for the NEXT level: 10 for level 1→2, 20 for 2→3, 30 for 3→4, etc.
-	return current_level * 10
+	## XP needed for the NEXT level: one step for level 1→2, two for 2→3, etc.
+	return current_level * xp_per_level_step()
 
 func gain_holy_water(amount: int) -> void:
 	holy_water += amount

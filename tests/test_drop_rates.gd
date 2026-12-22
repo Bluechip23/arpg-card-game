@@ -29,8 +29,10 @@ func _initialize() -> void:
 
 func _test_creep_math() -> void:
 	print("-- Mythic creep math --")
-	_check(DropRates.creep_chance(1) == DropRates.MYTHIC_CREEP_BASE,
-		"first kill of an act rolls the base creep chance")
+	# Paced (2026-12-21): the world holds 1 / pace() times the creatures, so
+	# the creep is thinned and the kill counts stretched by it.
+	_check(is_equal_approx(DropRates.creep_chance(1), DropRates.MYTHIC_CREEP_BASE * DropRates.pace()),
+		"first kill of an act rolls the (paced) base creep chance")
 	_check(DropRates.creep_chance(50) > DropRates.creep_chance(10),
 		"creep chance grows with every kill")
 
@@ -42,8 +44,8 @@ func _test_creep_math() -> void:
 		if kills_to_99 == 0 and p_none < 0.01:
 			kills_to_99 = k
 	_check(p_none < 0.000001, "an act mythic is effectively guaranteed within 500 kills")
-	_check(kills_to_99 > 0 and kills_to_99 < 200,
-		"99%% of players see the act mythic within %d kills (target < 200)" % kills_to_99)
+	_check(kills_to_99 > 0 and kills_to_99 < int(200 / DropRates.pace()),
+		"99%% of players see the act mythic within %d kills (target < %d)" % [kills_to_99, int(200 / DropRates.pace())])
 
 func _test_act_gating() -> void:
 	print("-- Act gating --")
